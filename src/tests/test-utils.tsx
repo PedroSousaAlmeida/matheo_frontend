@@ -75,8 +75,8 @@ export function fakeOidcUser(overrides: Partial<User> = {}): User {
     state: undefined,
     profile: {
       sub: 'user-1',
-      iss: 'http://localhost:3001/oidc',
-      aud: 'client',
+      iss: 'http://localhost:8080/realms/matheo-dev',
+      aud: 'matheo-api',
       exp: 0,
       iat: 0,
       name: 'Ana Paula Lima',

@@ -5,9 +5,8 @@ describe('readEnv', () => {
   it('usa os padrões de desenvolvimento quando nada é informado', () => {
     expect(readEnv({})).toEqual({
       apiUrl: 'http://localhost:3000/api/v0',
-      oidcAuthority: 'http://localhost:3001/oidc',
-      oidcClientId: '',
-      apiResource: 'https://api.matheo.local',
+      oidcAuthority: 'http://localhost:8080/realms/matheo-dev',
+      oidcClientId: 'matheo-frontend',
       appVersion: 'dev',
     })
   })

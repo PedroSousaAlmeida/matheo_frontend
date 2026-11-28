@@ -65,12 +65,12 @@ describe('AuthProvider', () => {
     await userEvent.click(screen.getByRole('button', { name: 'entrar' }))
     expect(fake.signinRedirect).toHaveBeenCalledWith({
       state: { returnTo: '/notas' },
-      extraQueryParams: undefined,
+      prompt: undefined,
     })
     await userEvent.click(screen.getByRole('button', { name: 'cadastrar' }))
     expect(fake.signinRedirect).toHaveBeenLastCalledWith({
       state: { returnTo: '/' },
-      extraQueryParams: { prompt: 'consent', first_screen: 'register' },
+      prompt: 'create',
     })
     await userEvent.click(screen.getByRole('button', { name: 'sair' }))
     expect(fake.signoutRedirect).toHaveBeenCalledOnce()

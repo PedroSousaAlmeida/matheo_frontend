@@ -64,8 +64,8 @@ export function AuthProvider({
       login: ({ returnTo = '/', signUp = false } = {}) =>
         manager.signinRedirect({
           state: { returnTo },
-          extraQueryParams:
-            signUp ? { prompt: 'consent', first_screen: 'register' } : undefined,
+          // `prompt=create` abre direto o cadastro do Keycloak (OIDC).
+          prompt: signUp ? 'create' : undefined,
         }),
       logout: () => manager.signoutRedirect(),
     }),

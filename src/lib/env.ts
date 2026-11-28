@@ -7,10 +7,9 @@ export function readEnv(raw: RawEnv) {
   return {
     apiUrl: trimSlashes(raw.VITE_API_BASE_URL || 'http://localhost:3000/api/v0'),
     oidcAuthority: trimSlashes(
-      raw.VITE_OIDC_AUTHORITY || 'http://localhost:3001/oidc'
+      raw.VITE_OIDC_AUTHORITY || 'http://localhost:8080/realms/matheo-dev'
     ),
-    oidcClientId: raw.VITE_OIDC_CLIENT_ID ?? '',
-    apiResource: raw.VITE_OIDC_API_RESOURCE || 'https://api.matheo.local',
+    oidcClientId: raw.VITE_OIDC_CLIENT_ID || 'matheo-frontend',
     appVersion: raw.VITE_APP_VERSION || 'dev',
   }
 }
