@@ -238,7 +238,7 @@ export function createMockAdapter({
             (i) =>
               !search ||
               i.tomadorNome.toLowerCase().includes(search) ||
-              i.tomadorDocumento.startsWith(search) ||
+              i.tomadorDocumento.toLowerCase().startsWith(search) ||
               i.numeroNfse === search
           )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -259,7 +259,7 @@ export function createMockAdapter({
             (db.customers.find((c) => c.id === input.customerId) ??
             fail(404, 'Customer not found'))
           : undefined
-        const documento = String(input.tomadorDocumento ?? '')
+        const documento = String(input.tomadorDocumento ?? '').toUpperCase()
         if (!customer) {
           const valid =
             documento.length === 11 ?
@@ -369,7 +369,7 @@ export function createMockAdapter({
       ({ body }) => {
         requireActivePlan()
         const input = asRecord(body)
-        const documento = String(input.documento ?? '')
+        const documento = String(input.documento ?? '').toUpperCase()
         checkDocument(documento, 'documento')
         if (db.customers.some((c) => c.documento === documento))
           fail(409, 'Customer document already registered')
@@ -441,7 +441,7 @@ export function createMockAdapter({
             (c) =>
               !search ||
               c.nome.toLowerCase().includes(search) ||
-              c.documento.startsWith(search)
+              c.documento.toLowerCase().startsWith(search)
           )
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
         return { status: 200, data: paginate(items, query) }
@@ -452,8 +452,9 @@ export function createMockAdapter({
       'GET',
       /^\/lookup\/cnpj$/,
       ({ query }) => {
-        const cnpj = (query.cnpj ?? '').replace(/[\s./-]/g, '')
-        if (!/^\d{14}$/.test(cnpj) || !isValidCnpj(cnpj))
+        // v0.8.0: aceita máscara, letras e minúsculas.
+        const cnpj = (query.cnpj ?? '').toUpperCase().replace(/[\s./-]/g, '')
+        if (!isValidCnpj(cnpj))
           fail(400, 'Validation failed', ['cnpj must be a valid CNPJ'])
         if (cnpj === UNAVAILABLE_CNPJ) fail(503, 'BrasilAPI unavailable')
         const found = CNPJ_REGISTRY[cnpj] ?? fail(404, 'CNPJ not found')

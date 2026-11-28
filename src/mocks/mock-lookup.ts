@@ -7,6 +7,7 @@ import type {
 /**
  * Cadastro público falso (GET /lookup/cnpj), um CNPJ por situação:
  * - 48291037000142 MEI ativo (onboarding feliz)
+ * - 12ABC34501DE35 MEI ativo com CNPJ alfanumérico (IN RFB 2.229/2024)
  * - 30184756000107 CNPJ baixado (CNPJ_INACTIVE)
  * - 27551983000100 saiu do MEI (CNPJ_EXCLUDED_FROM_MEI)
  * - 61330842000104 sem município (CNPJ_MUNICIPALITY_UNKNOWN)
@@ -77,6 +78,13 @@ export const CNPJ_REGISTRY: Record<string, CnpjLookup> = {
       },
     }
   ),
+  '12ABC34501DE35': company('12ABC34501DE35', 'LUCAS PRADO DESIGN 74185296300', {
+    codigoMunicipio: '4106902',
+    municipio: 'CURITIBA',
+    uf: 'PR',
+    email: 'lucas@pradodesign.com.br',
+    telefone: '41991234567',
+  }),
   '30184756000107': company(
     '30184756000107',
     'BRUNO ALVES REFORMAS 98765432100',

@@ -15,9 +15,10 @@ async function openActions(name: string) {
 describe('Clientes', () => {
   it('lista os clientes em ordem de nome', async () => {
     renderApp('/clientes')
-    await waitFor(() => expect(rows()).toHaveLength(6))
-    expect(rows()[0]).toHaveTextContent('Ana Paula Ribeiro')
-    expect(screen.getByText('1–6 de 6')).toBeInTheDocument()
+    await waitFor(() => expect(rows()).toHaveLength(7))
+    expect(rows()[0]).toHaveTextContent('Agência Kappa Digital')
+    expect(rows()[0]).toHaveTextContent('7K.3MP.9Q2/000A-09')
+    expect(screen.getByText('1–7 de 7')).toBeInTheDocument()
   })
 
   it('busca por nome e por CNPJ com máscara', async () => {
@@ -61,7 +62,7 @@ describe('Clientes', () => {
       telefone: '11987654321',
       email: null,
     })
-    await waitFor(() => expect(rows()).toHaveLength(7))
+    await waitFor(() => expect(rows()).toHaveLength(8))
   })
 
   it('documento já cadastrado aparece no campo', async () => {
@@ -96,7 +97,9 @@ describe('Clientes', () => {
       within(dialog).getByRole('button', { name: 'Cadastrar cliente' })
     )
     expect(
-      await within(dialog).findByText('CPF ou CNPJ inválido. Confira os números.')
+      await within(dialog).findByText(
+        'CPF ou CNPJ inválido. Confira o que foi digitado.'
+      )
     ).toBeInTheDocument()
     expect(
       within(dialog).getByText('Informe o nome do cliente.')
@@ -135,7 +138,7 @@ describe('Clientes', () => {
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Excluir cliente' })
     )
-    await waitFor(() => expect(rows()).toHaveLength(5))
+    await waitFor(() => expect(rows()).toHaveLength(6))
     expect(db.invoices).toHaveLength(invoices)
   })
 
@@ -264,5 +267,15 @@ describe('Clientes', () => {
     expect(within(dialog).getByLabelText('Nome ou razão social')).toHaveValue(
       'Padaria Pão Dourado'
     )
+  })
+
+  it('busca cliente pelo começo do CNPJ com letras, sem diferenciar maiúsculas', async () => {
+    renderApp('/clientes')
+    await userEvent.type(
+      await screen.findByRole('searchbox', { name: 'Buscar clientes' }),
+      '7k.3mp'
+    )
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(rows()[0]).toHaveTextContent('Agência Kappa Digital')
   })
 })

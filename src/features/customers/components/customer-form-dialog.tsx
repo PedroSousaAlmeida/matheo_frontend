@@ -16,7 +16,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { extractErrorMessage } from '@/lib/utils/extract-error-message'
 import { CnpjLookupStatus, useCustomerAutofill } from '@/features/lookup'
-import { formatDocument, formatPhone, onlyDigits } from '@/lib/utils/format'
+import {
+  formatDocument,
+  formatPhone,
+  normalizeDocument,
+} from '@/lib/utils/format'
 import { useCreateCustomer, useUpdateCustomer } from '../hooks/customers-hooks'
 import {
   customerFormSchema,
@@ -66,7 +70,7 @@ function CustomerForm({
   })
   // Na edição só consulta se o documento mudou.
   const lookupDoc =
-    customer && onlyDigits(typedDoc) === customer.documento ? '' : typedDoc
+    customer && normalizeDocument(typedDoc) === customer.documento ? '' : typedDoc
   const lookup = useCustomerAutofill(lookupDoc, { nome, email }, (field, value) =>
     setValue(field, value, { shouldValidate: true, shouldDirty: true })
   )
@@ -100,7 +104,10 @@ function CustomerForm({
           error={errors.documento?.message}
         >
           <Input
-            inputMode="numeric"
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={18}
             {...documento}
             onChange={(event) => {
               event.target.value = formatDocument(event.target.value)

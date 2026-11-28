@@ -22,6 +22,7 @@ Com `VITE_API_MOCKS=true` no `.env.local`, as chamadas HTTP vão para uma API fa
 - No envio do certificado, a senha **"errada"** simula a senha inválida.
 - Consulta de CNPJ (onboarding e cadastro de cliente):
   - `48.291.037/0001-42`: MEI ativo em Campinas, preenche tudo;
+  - `12.ABC.345/01DE-35`: MEI com CNPJ alfanumérico (com letras) em Curitiba;
   - `27.551.983/0001-00`: saiu do MEI (aviso);
   - `30.184.756/0001-07`: CNPJ baixado (aviso grave);
   - `61.330.842/0001-04`: sem município (pede para escolher);

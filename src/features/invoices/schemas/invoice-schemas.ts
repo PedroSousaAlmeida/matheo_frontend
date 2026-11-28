@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { onlyDigits, parseMoney } from '@/lib/utils/format'
-import { isValidCnpj, isValidCpf } from '@/schemas/document-schemas'
+import { normalizeDocument, parseMoney } from '@/lib/utils/format'
+import { isValidDocument } from '@/schemas/document-schemas'
 import type { CreateInvoicePayload } from '../types/invoices-types'
 
 export const MAX_INVOICE_VALUE = 9_999_999_999.99
@@ -38,10 +38,11 @@ export const invoiceFormSchema = z
       if (!form.customerId) issue('customerId', 'Escolha um cliente.')
       return
     }
-    const doc = onlyDigits(form.tomadorDocumento)
-    const validDoc = doc.length === 11 ? isValidCpf(doc) : isValidCnpj(doc)
-    if (!validDoc)
-      issue('tomadorDocumento', 'CPF ou CNPJ inválido. Confira os números.')
+    if (!isValidDocument(normalizeDocument(form.tomadorDocumento)))
+      issue(
+        'tomadorDocumento',
+        'CPF ou CNPJ inválido. Confira o que foi digitado.'
+      )
     const name = form.tomadorNome.trim()
     if (name.length < 2 || name.length > 150)
       issue('tomadorNome', 'Informe o nome do cliente.')
@@ -58,7 +59,7 @@ export const invoiceFormSchema = z
     if (form.mode === 'saved') return { customerId: form.customerId, ...service }
     const email = form.tomadorEmail.trim()
     return {
-      tomadorDocumento: onlyDigits(form.tomadorDocumento),
+      tomadorDocumento: normalizeDocument(form.tomadorDocumento),
       tomadorNome: form.tomadorNome.trim(),
       ...(email && { tomadorEmail: email }),
       ...(form.saveCustomer && { saveCustomer: true }),

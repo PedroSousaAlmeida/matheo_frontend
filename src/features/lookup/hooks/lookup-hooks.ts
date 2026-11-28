@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { onlyDigits } from '@/lib/utils/format'
+import { normalizeDocument } from '@/lib/utils/format'
 import { isValidCnpj } from '@/schemas/document-schemas'
 import { lookupServices } from '../api/lookup-api'
 
@@ -14,8 +14,8 @@ export const lookupKeys = {
  * tentativas: 404/503 significam "siga preenchendo à mão".
  */
 export function useCnpjLookup(documento: string) {
-  const cnpj = onlyDigits(documento)
-  const ready = cnpj.length === 14 && isValidCnpj(cnpj)
+  const cnpj = normalizeDocument(documento)
+  const ready = isValidCnpj(cnpj)
   return useQuery({
     queryKey: lookupKeys.cnpj(cnpj),
     queryFn: () => lookupServices.cnpj(cnpj),

@@ -33,7 +33,7 @@ describe('Onboarding', () => {
       screen.getByRole('button', { name: 'Salvar e continuar' })
     )
     expect(
-      await screen.findByText('CNPJ inválido. Confira os números.')
+      await screen.findByText('CNPJ inválido. Confira o que foi digitado.')
     ).toBeInTheDocument()
     expect(screen.getByText('Informe a razão social.')).toBeInTheDocument()
     expect(screen.getByText('Escolha o estado e a cidade.')).toBeInTheDocument()
@@ -204,5 +204,25 @@ describe('Onboarding', () => {
       await screen.findByText(/A consulta do CNPJ está fora do ar agora/)
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Razão social')).toBeEnabled()
+  })
+
+  it('aceita CNPJ com letras, em maiúsculas, e consulta o cadastro', async () => {
+    const { db } = renderApp('/comecar', undefined, seed('novo'))
+    const cnpj = await screen.findByLabelText('CNPJ')
+    await userEvent.type(cnpj, '12abc34501de35')
+    expect(cnpj).toHaveValue('12.ABC.345/01DE-35')
+    await waitFor(() =>
+      expect(screen.getByLabelText('Razão social')).toHaveValue(
+        'LUCAS PRADO DESIGN 74185296300'
+      )
+    )
+    await waitFor(() =>
+      expect(screen.getByLabelText('Município')).toHaveTextContent('Curitiba')
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Salvar e continuar' })
+    )
+    await screen.findByRole('heading', { name: 'Certificado digital' })
+    expect(db.company?.cnpj).toBe('12ABC34501DE35')
   })
 })

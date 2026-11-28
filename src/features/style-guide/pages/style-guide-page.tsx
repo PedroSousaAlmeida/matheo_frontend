@@ -159,7 +159,7 @@ export default function StyleGuidePage() {
           <FormField
             id="sg-doc"
             label="CPF ou CNPJ"
-            error="CPF ou CNPJ inválido. Confira os números."
+            error="CPF ou CNPJ inválido. Confira o que foi digitado."
           >
             <Input defaultValue="529.982.247-24" />
           </FormField>

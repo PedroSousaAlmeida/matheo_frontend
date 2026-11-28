@@ -76,7 +76,7 @@ describe('invoiceFormSchema', () => {
     expect(
       issuesOf({ tomadorDocumento: '123', tomadorNome: 'A', tomadorEmail: 'x@' })
     ).toMatchObject({
-      tomadorDocumento: 'CPF ou CNPJ inválido. Confira os números.',
+      tomadorDocumento: 'CPF ou CNPJ inválido. Confira o que foi digitado.',
       tomadorNome: 'Informe o nome do cliente.',
       tomadorEmail: 'E-mail inválido.',
     })

@@ -20,6 +20,7 @@ import {
   formatDocument,
   formatMoneyInput,
   formatTaxCode,
+  normalizeDocument,
   parseMoney,
 } from '@/lib/utils/format'
 import { CustomerPicker } from '../components/customer-picker'
@@ -156,6 +157,12 @@ export default function NewInvoicePage() {
     )
 
   const error = create.isError ? emissionErrorView(create.error) : null
+  const tomadorDoc =
+    form.mode === 'saved' ? (customer?.documento ?? '') : form.tomadorDocumento
+  // CNPJ com letras segue o leiaute novo (NT 009/2026): só informa.
+  const alphanumericCnpj = [company.data?.cnpj ?? '', tomadorDoc].some((doc) =>
+    /[A-Z]/.test(normalizeDocument(doc))
+  )
   const document = register('tomadorDocumento')
   const money = register('valor')
   const taxCode = register('codigoTributacao')
@@ -252,7 +259,10 @@ export default function NewInvoicePage() {
                   error={errors.tomadorDocumento?.message}
                 >
                   <Input
-                    inputMode="numeric"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={18}
                     {...document}
                     onChange={(event) => {
                       event.target.value = formatDocument(event.target.value)
@@ -362,6 +372,13 @@ export default function NewInvoicePage() {
               </FormField>
             </div>
           </fieldset>
+
+          {alphanumericCnpj && (
+            <Notice tone="info">
+              CNPJ com letras: a emissão segue o novo leiaute nacional da NFS-e
+              (NT 009/2026). Se a Receita recusar, o motivo aparece aqui.
+            </Notice>
+          )}
 
           {error && (
             <Notice

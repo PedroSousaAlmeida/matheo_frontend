@@ -52,6 +52,20 @@ describe('formatação', () => {
     expect(formatTaxCode('0107')).toBe('01.07')
   })
 
+  it('máscara de CNPJ alfanumérico, também enquanto digita', () => {
+    expect(formatDocument('12abc34501de35')).toBe('12.ABC.345/01DE-35')
+    expect(formatDocument('12ABC')).toBe('12.ABC')
+    expect(formatDocument('12.ABC.345/01DE-35xyz')).toBe('12.ABC.345/01DE-35')
+    expect(formatDocument('')).toBe('')
+  })
+
+  it('busca de CNPJ alfanumérico vira o formato do back; nome fica', () => {
+    expect(normalizeSearch('12.abc.345')).toBe('12ABC345')
+    expect(normalizeSearch('7K3MP')).toBe('7K3MP')
+    expect(normalizeSearch('Studio 2')).toBe('Studio 2')
+    expect(normalizeSearch('Kappa')).toBe('Kappa')
+  })
+
   it('busca com máscara de documento vira só dígitos', () => {
     expect(normalizeSearch(' 529.982 ')).toBe('529982')
     expect(normalizeSearch('11.444.777/0001')).toBe('114447770001')
