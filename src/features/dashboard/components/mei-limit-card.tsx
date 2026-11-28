@@ -39,7 +39,7 @@ export function MeiLimitCard({
   return (
     <section
       aria-labelledby="mei-limit-title"
-      className="rounded-2xl border bg-card p-6 sm:p-8"
+      className="paper p-6 sm:p-8"
     >
       <h2
         id="mei-limit-title"

@@ -2,11 +2,12 @@ import { cn } from '@/lib/utils/cn'
 import { STATUS_LABEL } from '../lib/invoice-status'
 import type { InvoiceStatus } from '../types/invoices-types'
 
+/** Cada situação é um carimbo: borda e fundo na tinta da própria cor. */
 const STYLES: Record<InvoiceStatus, string> = {
-  ISSUED: 'bg-success/12 text-success',
-  PENDING: 'bg-warning/14 text-warning',
-  REJECTED: 'bg-destructive/10 text-destructive',
-  CANCELLED: 'bg-muted text-muted-foreground line-through decoration-1',
+  ISSUED: 'text-success',
+  PENDING: 'text-warning',
+  REJECTED: 'text-destructive',
+  CANCELLED: 'text-muted-foreground [&>span:last-child]:line-through',
 }
 
 export function StatusBadge({
@@ -19,12 +20,16 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-[5px] border border-current/30 bg-current/8 px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
         STYLES[status],
         className
       )}
     >
-      {STATUS_LABEL[status]}
+      <span
+        aria-hidden="true"
+        className="size-1.5 rounded-full bg-current"
+      />
+      <span>{STATUS_LABEL[status]}</span>
     </span>
   )
 }

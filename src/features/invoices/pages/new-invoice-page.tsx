@@ -68,7 +68,7 @@ function IssuedView({ invoice, onNew }: { invoice: Invoice; onNew: () => void })
           title="Nota emitida"
           description={`A NFS-e nº ${invoice.numeroNfse} foi aceita pela Receita. Baixe o PDF para mandar ao cliente.`}
         />
-        <dl className="space-y-1 rounded-xl border bg-card p-5">
+        <dl className="space-y-1 paper p-5">
           <dt className="text-sm text-muted-foreground">Chave de acesso</dt>
           <dd className="font-mono text-sm break-all">{invoice.chaveAcesso}</dd>
         </dl>
@@ -189,7 +189,7 @@ export default function NewInvoicePage() {
             <div
               role="radiogroup"
               aria-label="Cliente"
-              className="inline-flex rounded-lg bg-muted p-1"
+              className="inline-flex rounded-[9px] border bg-muted/70 p-1"
             >
               {(
                 [
@@ -204,8 +204,9 @@ export default function NewInvoicePage() {
                   aria-checked={form.mode === mode}
                   onClick={() => setMode(mode)}
                   className={cn(
-                    'rounded-md px-4 py-1.5 text-sm font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                    form.mode === mode && 'bg-card text-foreground shadow-sm'
+                    'rounded-[6px] px-4 py-1.5 text-sm font-medium text-muted-foreground focus-ink transition-colors hover:text-foreground',
+                    form.mode === mode &&
+                      'bg-card text-foreground shadow-paper ring-1 ring-border'
                   )}
                 >
                   {label}

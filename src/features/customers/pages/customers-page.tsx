@@ -116,7 +116,7 @@ export default function CustomersPage() {
           ))}
         </div>
       : result && result.data.length === 0 ?
-        <div className="rounded-xl border border-dashed bg-card px-6 py-14 text-center">
+        <div className="paper border-dashed px-6 py-14 text-center shadow-none">
           <h2 className="text-xl font-semibold">
             {debounced ?
               'Nenhum cliente encontrado'
@@ -138,7 +138,7 @@ export default function CustomersPage() {
           )}
         </div>
       : <>
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-hidden paper">
             <Table>
               <TableHeader>
                 <TableRow>

@@ -92,7 +92,7 @@ function CertificateCard({ company }: { company: Company }) {
   return (
     <section
       aria-labelledby="certificate-title"
-      className="rounded-xl border bg-card p-6"
+      className="paper p-6"
     >
       <div className="flex items-start gap-4">
         <span
@@ -164,7 +164,7 @@ export default function CompanyPage() {
         <div className="grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
           <section
             aria-label="Dados da empresa"
-            className="rounded-xl border bg-card p-6"
+            className="paper p-6"
           >
             <CompanyDataForm company={company.data} />
           </section>

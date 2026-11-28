@@ -24,7 +24,7 @@ export function LoadError({
     <div
       role="alert"
       className={cn(
-        'rounded-xl border border-destructive/25 bg-card px-6 py-8 text-center',
+        'paper border-destructive/25 px-6 py-8 text-center',
         className
       )}
     >

@@ -9,8 +9,9 @@ import { UserMenu } from './user-menu'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
-    isActive && 'bg-sidebar-accent text-sidebar-accent-foreground'
+    'focus-ink relative flex items-center gap-3 rounded-[8px] px-3 py-2 text-sm font-medium hover:bg-sidebar-accent/70',
+    isActive &&
+      'bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-primary'
   )
 
 export function AppSidebar() {

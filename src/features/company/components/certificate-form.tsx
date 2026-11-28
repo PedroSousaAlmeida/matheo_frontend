@@ -77,7 +77,7 @@ export function CertificateForm({
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
           className={cn(
-            'flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed bg-card px-6 py-8 text-center transition-colors has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50',
+            'flex cursor-pointer flex-col items-center gap-2 rounded-[14px] border-2 border-dashed border-input-line/70 bg-card px-6 py-8 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
             dragging ? 'border-ring bg-brand-soft' : 'hover:bg-brand-soft/60',
             errors.file && 'border-destructive/60'
           )}

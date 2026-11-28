@@ -42,7 +42,7 @@ export function App({ auth }: { auth?: AuthContextValue }) {
             </TooltipProvider>
           </Session>
         </QueryClientProvider>
-        <Toaster richColors />
+        <Toaster />
       </BrowserRouter>
     </ThemeProvider>
   )

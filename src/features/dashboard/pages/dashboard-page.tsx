@@ -22,7 +22,7 @@ function RecentInvoices() {
   return (
     <section
       aria-labelledby="recent-title"
-      className="rounded-2xl border bg-card"
+      className="paper"
     >
       <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-3">
         <h2
@@ -117,7 +117,7 @@ export default function DashboardPage() {
             limit={Number(data.annualLimit)}
           />
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1">
-            <section className="rounded-2xl border bg-card p-6">
+            <section className="paper p-6">
               <h2 className="text-sm text-muted-foreground first-letter:uppercase">
                 Emitido em {monthName(data.month.start)}
               </h2>
@@ -128,7 +128,7 @@ export default function DashboardPage() {
                 {plural(data.month.count, 'nota emitida', 'notas emitidas')}
               </p>
             </section>
-            <section className="rounded-2xl border bg-card p-6">
+            <section className="paper p-6">
               <h2 className="text-sm text-muted-foreground">
                 Precisam de atenção
               </h2>

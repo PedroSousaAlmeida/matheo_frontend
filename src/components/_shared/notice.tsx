@@ -5,17 +5,18 @@ import { cn } from '@/lib/utils/cn'
 const TONES = {
   critical: {
     icon: CircleAlert,
-    className: 'border-destructive/30 bg-destructive/8 text-foreground',
+    className:
+      'border-destructive/30 border-l-destructive bg-destructive/8 text-foreground',
     iconClass: 'text-destructive',
   },
   warning: {
     icon: TriangleAlert,
-    className: 'border-warning/30 bg-warning/8 text-foreground',
+    className: 'border-warning/30 border-l-warning bg-warning/8 text-foreground',
     iconClass: 'text-warning',
   },
   info: {
     icon: Info,
-    className: 'border-border bg-muted/60 text-foreground',
+    className: 'border-border border-l-input-line bg-muted/60 text-foreground',
     iconClass: 'text-muted-foreground',
   },
 } as const
@@ -43,7 +44,7 @@ export function Notice({
     <div
       role={tone === 'critical' ? 'alert' : 'status'}
       className={cn(
-        'flex items-start gap-3 rounded-lg border px-4 py-3',
+        'flex items-start gap-3 rounded-[10px] border border-l-4 px-4 py-3',
         toneClass,
         className
       )}
@@ -63,7 +64,7 @@ export function Notice({
           type="button"
           onClick={onDismiss}
           aria-label="Dispensar aviso"
-          className="-m-1 rounded p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="-m-1 rounded-[5px] p-1 text-muted-foreground focus-ink hover:text-foreground"
         >
           <X className="size-4" />
         </button>
