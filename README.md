@@ -2,4 +2,33 @@
 
 Front-end do MATHEO, o emissor de NFS-e para MEI. Feito em React + Vite + TypeScript, seguindo os padrões de engenharia da SolutionsBI.
 
-Back-end: `M.A.T.H.E.O` (API NestJS em `/api/v0`).
+Back-end: `M.A.T.H.E.O` (API NestJS em `/api/v0`). O contrato é o `docs/openapi.json` do back.
+
+## Rodar local
+
+```bash
+cp .env.example .env
+npm install
+npm run dev        # http://localhost:5173
+```
+
+### Modo protótipo (sem back e sem Keycloak)
+
+Com `VITE_API_MOCKS=true` no `.env.local`, as chamadas HTTP vão para uma API falsa em memória (`src/mocks`), no formato do contrato do back, e a sessão é falsa. O estado fica salvo no navegador.
+
+- `?cenario=novo` recomeça do onboarding (sem empresa).
+- `?cenario=completo` volta aos dados de exemplo (empresa, certificado, clientes e 22 notas).
+- Na emissão, uma descrição com **"rejeitar"** simula a recusa da Receita (422) e uma com **"fisco fora"** simula a Receita fora do ar (502, a nota fica aguardando).
+- No envio do certificado, a senha **"errada"** simula a senha inválida.
+
+Com a variável desligada, a API falsa não entra no build.
+
+## Scripts
+
+| Comando                 | Faz                                     |
+| ----------------------- | --------------------------------------- |
+| `npm run lint`          | ESLint (`any` é erro)                   |
+| `npm run format`        | Prettier                                |
+| `npm run typecheck`     | `tsc -b`                                |
+| `npm run test:coverage` | Vitest com o mínimo de 80% de cobertura |
+| `npm run build`         | build de produção                       |
