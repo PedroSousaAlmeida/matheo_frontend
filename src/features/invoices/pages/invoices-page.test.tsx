@@ -28,6 +28,31 @@ describe('Lista de notas', () => {
     )
   })
 
+  it('busca pelo CPF digitado com máscara', async () => {
+    renderApp('/notas')
+    await waitFor(() => expect(rows()).toHaveLength(10))
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Buscar notas' }),
+      '529.982'
+    )
+    await waitFor(() =>
+      rows().forEach((row) => expect(row).toHaveTextContent('529.982.247-25'))
+    )
+  })
+
+  it('falha ao carregar mostra o erro, não uma lista vazia', async () => {
+    const db = seed('completo')
+    const { db: live } = renderApp('/empresa', undefined, db)
+    await screen.findByLabelText('Razão social')
+    live.company = null
+    const nav = screen.getByRole('navigation', { name: 'Principal' })
+    await userEvent.click(within(nav).getByRole('link', { name: 'Notas' }))
+    expect(
+      await screen.findByText('Não foi possível carregar as notas')
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/de 0$/)).not.toBeInTheDocument()
+  })
+
   it('filtra pela situação vinda da URL', async () => {
     renderApp('/notas?status=REJECTED')
     await waitFor(() =>

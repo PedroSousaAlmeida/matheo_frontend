@@ -32,7 +32,8 @@ export function MeiLimitCard({
 }) {
   const used = limit > 0 ? Math.min(1, total / limit) : 0
   const { yearElapsed, projected, limitMonth } = meiPace(total, limit, now)
-  const over = limitMonth !== null
+  const passed = limit > 0 && total >= limit
+  const over = passed || limitMonth !== null
   const near = !over && used >= 0.8
 
   return (
@@ -88,10 +89,15 @@ export function MeiLimitCard({
       </div>
 
       <p className="mt-8 max-w-prose text-sm text-muted-foreground">
-        {over ?
+        {passed ?
+          <span className="font-medium text-warning">
+            Você já passou do teto de {formatCurrency(limit)} este ano. Fale com
+            seu contador sobre o desenquadramento do MEI.
+          </span>
+        : over ?
           <>
             <span className="font-medium text-warning">
-              No ritmo atual, você passa do teto em {MONTHS[limitMonth]}.
+              No ritmo atual, você passa do teto em {MONTHS[limitMonth ?? 0]}.
             </span>{' '}
             A projeção para o ano é de {formatCurrency(projected)}. Vale conversar
             com seu contador.

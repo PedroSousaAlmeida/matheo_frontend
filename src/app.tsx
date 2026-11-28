@@ -1,8 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
-import { ErrorBoundary } from 'react-error-boundary'
 import { BrowserRouter } from 'react-router'
-import { ErrorFallback } from '@/components/_shared/error-fallback'
+import { AppErrorBoundary } from '@/components/_shared/app-error-boundary'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthContext, AuthProvider, type AuthContextValue } from '@/features/auth'
@@ -37,9 +36,9 @@ export function App({ auth }: { auth?: AuthContextValue }) {
         <QueryClientProvider client={queryClient}>
           <Session auth={auth}>
             <TooltipProvider>
-              <ErrorBoundary FallbackComponent={ErrorFallback}>
+              <AppErrorBoundary>
                 <AppRoutes />
-              </ErrorBoundary>
+              </AppErrorBoundary>
             </TooltipProvider>
           </Session>
         </QueryClientProvider>

@@ -61,6 +61,7 @@ export function createFakeUserManager(initialUser: User | null = null) {
     signinRedirect: vi.fn(async () => {}),
     signoutRedirect: vi.fn(async () => {}),
     signinRedirectCallback: vi.fn(async () => initialUser),
+    signinSilent: vi.fn(async (): Promise<User | null> => null),
     events: {
       addUserLoaded: (cb: Listener) => loaded.add(cb),
       removeUserLoaded: (cb: Listener) => loaded.delete(cb),

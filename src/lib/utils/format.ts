@@ -78,3 +78,12 @@ export function formatTaxCode(value: string) {
     .replace(/(\d{2})(\d)/, '$1.$2')
     .replace(/(\d{2})\.(\d{2})(\d)/, '$1.$2.$3')
 }
+
+/**
+ * Busca digitada com máscara de CPF/CNPJ ("529.982") vira só dígitos, como o
+ * back guarda o documento. Texto com letras fica como está.
+ */
+export function normalizeSearch(value: string) {
+  const trimmed = value.trim()
+  return /^[\d.\-/\s]+$/.test(trimmed) ? onlyDigits(trimmed) : trimmed
+}

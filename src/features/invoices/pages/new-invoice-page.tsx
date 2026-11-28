@@ -52,7 +52,7 @@ function prefillFrom(state: unknown): InvoiceFormValues {
 }
 
 function IssuedView({ invoice, onNew }: { invoice: Invoice; onNew: () => void }) {
-  const download = useDownloadInvoice()
+  const { download } = useDownloadInvoice()
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-6">
@@ -65,14 +65,12 @@ function IssuedView({ invoice, onNew }: { invoice: Invoice; onNew: () => void })
           <dd className="font-mono text-sm break-all">{invoice.chaveAcesso}</dd>
         </dl>
         <div className="flex flex-wrap gap-3">
-          <Button
-            onClick={() => download.mutate({ id: invoice.id, kind: 'pdf' })}
-          >
+          <Button onClick={() => download(invoice.id, 'pdf')}>
             <Download /> Baixar PDF
           </Button>
           <Button
             variant="outline"
-            onClick={() => download.mutate({ id: invoice.id, kind: 'xml' })}
+            onClick={() => download(invoice.id, 'xml')}
           >
             <FileCode2 /> Baixar XML
           </Button>

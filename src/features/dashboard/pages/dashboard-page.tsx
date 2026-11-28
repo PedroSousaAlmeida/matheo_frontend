@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react'
 import { Link } from 'react-router'
+import { LoadError } from '@/components/_shared/load-error'
 import { PageHeader } from '@/components/_shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -37,7 +38,14 @@ function RecentInvoices() {
           Ver todas
         </Link>
       </div>
-      {recent.isPending ?
+      {recent.isError ?
+        <LoadError
+          error={recent.error}
+          what="as últimas notas"
+          onRetry={() => void recent.refetch()}
+          className="mx-6 mb-6"
+        />
+      : recent.isPending ?
         <div className="space-y-2 px-6 pb-6">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
@@ -96,7 +104,13 @@ export default function DashboardPage() {
         }
       />
       <AlertsPanel />
-      {data ?
+      {summary.isError ?
+        <LoadError
+          error={summary.error}
+          what="o resumo do faturamento"
+          onRetry={() => void summary.refetch()}
+        />
+      : data ?
         <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
           <MeiLimitCard
             total={Number(data.year.total)}

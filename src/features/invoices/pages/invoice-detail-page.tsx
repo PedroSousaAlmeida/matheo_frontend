@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { Notice } from '@/components/_shared/notice'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { isNotFound } from '@/lib/utils/http-status'
+import { isNotFound, isUnauthorized } from '@/lib/utils/http-status'
 import {
   formatCurrency,
   formatDateTime,
@@ -32,20 +32,18 @@ function Field({
 }
 
 function Actions({ invoice }: { invoice: Invoice }) {
-  const download = useDownloadInvoice()
+  const { download } = useDownloadInvoice()
   const hasFiles = invoice.status === 'ISSUED' || invoice.status === 'CANCELLED'
   return (
     <div className="flex flex-wrap gap-3">
       {hasFiles && (
         <>
-          <Button
-            onClick={() => download.mutate({ id: invoice.id, kind: 'pdf' })}
-          >
+          <Button onClick={() => download(invoice.id, 'pdf')}>
             <Download /> Baixar PDF
           </Button>
           <Button
             variant="outline"
-            onClick={() => download.mutate({ id: invoice.id, kind: 'xml' })}
+            onClick={() => download(invoice.id, 'xml')}
           >
             <FileCode2 /> Baixar XML
           </Button>
@@ -80,6 +78,7 @@ export default function InvoiceDetailPage() {
       </div>
     )
   if (invoice.isError) {
+    if (isUnauthorized(invoice.error)) return null
     if (!isNotFound(invoice.error)) throw invoice.error
     return (
       <div className="rounded-xl border border-dashed bg-card px-6 py-14 text-center">

@@ -25,7 +25,14 @@ export interface CreateCompanyPayload {
   telefone?: string
 }
 
-export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, 'cnpj'>>
+/** PATCH: `null` limpa um campo opcional. */
+export interface UpdateCompanyPayload {
+  razaoSocial?: string
+  codigoMunicipio?: string
+  inscricaoMunicipal?: string | null
+  email?: string | null
+  telefone?: string | null
+}
 
 export interface UploadCertificatePayload {
   file: File

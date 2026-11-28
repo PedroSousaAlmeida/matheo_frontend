@@ -15,7 +15,7 @@ import { extractErrorMessage } from '@/lib/utils/extract-error-message'
 import { formatDocument } from '@/lib/utils/format'
 import { CertificateForm } from '../components/certificate-form'
 import { CompanyFields } from '../components/company-fields'
-import { isNotFound } from '@/lib/utils/http-status'
+import { isNotFound, isUnauthorized } from '@/lib/utils/http-status'
 import { useCreateCompany, useMyCompany } from '../hooks/company-hooks'
 import { createCompanySchema } from '../schemas/company-schemas'
 
@@ -92,6 +92,7 @@ export default function OnboardingPage() {
         <Skeleton className="h-64 w-full" />
       </div>
     )
+  if (company.isError && isUnauthorized(company.error)) return null
   if (company.isError && !isNotFound(company.error)) throw company.error
   if (company.data?.hasCertificate)
     return (

@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { LoadError } from '@/components/_shared/load-error'
 import { PageHeader } from '@/components/_shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,7 +22,12 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
-import { formatCurrency, formatDate, formatDocument } from '@/lib/utils/format'
+import {
+  formatCurrency,
+  formatDate,
+  formatDocument,
+  normalizeSearch,
+} from '@/lib/utils/format'
 import { StatusBadge } from '../components/status-badge'
 import { useInvoices } from '../hooks/invoices-hooks'
 import { STATUS_LABEL, STATUS_OPTIONS } from '../lib/invoice-status'
@@ -48,7 +54,7 @@ export default function InvoicesPage() {
   const period: PeriodKey = isPeriodKey(periodParam) ? periodParam : 'all'
   const page = Math.max(1, Number(params.get('pagina') ?? 1) || 1)
   const [search, setSearch] = useState(params.get('busca') ?? '')
-  const debounced = useDebouncedValue(search.trim(), 300)
+  const debounced = useDebouncedValue(normalizeSearch(search), 300)
 
   const invoices = useInvoices({
     status,
@@ -151,7 +157,13 @@ export default function InvoicesPage() {
         </Select>
       </div>
 
-      {invoices.isPending ?
+      {invoices.isError ?
+        <LoadError
+          error={invoices.error}
+          what="as notas"
+          onRetry={() => void invoices.refetch()}
+        />
+      : invoices.isPending ?
         <div className="space-y-2">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton

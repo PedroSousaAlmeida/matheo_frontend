@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { seed } from '@/mocks/mock-db'
@@ -17,6 +17,16 @@ describe('Empresa', () => {
     expect(await screen.findByText('Dados da empresa salvos')).toBeInTheDocument()
     expect(db.company?.razaoSocial).toBe('Ana Lima Estúdio')
     expect(db.company?.cnpj).toBe('45723174000110')
+  })
+
+  it('esvaziar um campo opcional limpa o valor no back', async () => {
+    const { db } = renderApp('/empresa')
+    await userEvent.clear(await screen.findByLabelText(/E-mail da empresa/))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Salvar alterações' })
+    )
+    await waitFor(() => expect(db.company?.email).toBeNull())
+    expect(screen.getByLabelText(/E-mail da empresa/)).toHaveValue('')
   })
 
   it('certificado perto do vencimento pode ser trocado', async () => {

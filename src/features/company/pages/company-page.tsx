@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { LoadError } from '@/components/_shared/load-error'
 import { PageHeader } from '@/components/_shared/page-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -153,7 +154,13 @@ export default function CompanyPage() {
         title="Empresa"
         description="Os dados que saem nas suas notas e o certificado usado para emitir."
       />
-      {company.data ?
+      {company.isError ?
+        <LoadError
+          error={company.error}
+          what="os dados da empresa"
+          onRetry={() => void company.refetch()}
+        />
+      : company.data ?
         <div className="grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
           <section
             aria-label="Dados da empresa"

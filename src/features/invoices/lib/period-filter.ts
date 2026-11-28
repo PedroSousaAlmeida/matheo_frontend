@@ -10,15 +10,25 @@ export const PERIOD_LABEL: Record<PeriodKey, string> = {
 }
 
 export const isPeriodKey = (value: string | null): value is PeriodKey =>
-  value !== null && value in PERIOD_LABEL
+  value !== null && Object.hasOwn(PERIOD_LABEL, value)
+
+/** Ano e mês (0–11) de hoje no calendário fiscal de São Paulo. */
+export function saoPauloYearMonth(now: Date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(now)
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  return { year: part('year'), month: part('month') - 1 }
+}
 
 /** Converte o período escolhido no `from`/`to` da API (fuso -03:00). */
 export function periodRange(
   period: PeriodKey,
   now = new Date()
 ): { from?: string; to?: string } {
-  const year = now.getFullYear()
-  const month = now.getMonth()
+  const { year, month } = saoPauloYearMonth(now)
   if (period === 'this-month') return monthRange(year, month)
   if (period === 'last-month') return monthRange(year, month - 1)
   if (period === 'this-year')

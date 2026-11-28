@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router'
 import { Skeleton } from '@/components/ui/skeleton'
-import { isNotFound } from '@/lib/utils/http-status'
+import { isNotFound, isUnauthorized } from '@/lib/utils/http-status'
 import { useMyCompany } from '../hooks/company-hooks'
 
 export const ONBOARDING_PATH = '/comecar'
@@ -20,6 +20,7 @@ export function RequireCompany() {
       </div>
     )
   if (company.isError) {
+    if (isUnauthorized(company.error)) return null
     if (isNotFound(company.error))
       return (
         <Navigate

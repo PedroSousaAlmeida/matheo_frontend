@@ -7,6 +7,7 @@ import {
   formatMoneyInput,
   formatPhone,
   formatTaxCode,
+  normalizeSearch,
   parseMoney,
   plural,
 } from './format'
@@ -49,6 +50,12 @@ describe('formatação', () => {
   it('formata o código de tributação', () => {
     expect(formatTaxCode('010101')).toBe('01.01.01')
     expect(formatTaxCode('0107')).toBe('01.07')
+  })
+
+  it('busca com máscara de documento vira só dígitos', () => {
+    expect(normalizeSearch(' 529.982 ')).toBe('529982')
+    expect(normalizeSearch('11.444.777/0001')).toBe('114447770001')
+    expect(normalizeSearch(' Padaria ')).toBe('Padaria')
   })
 
   it('conta dias até uma data e pluraliza', () => {

@@ -31,10 +31,25 @@ export function AuthProvider({
   // Assina os eventos do cliente OIDC (não é busca de dado de servidor).
   useEffect(() => {
     let active = true
+    // Uma renovação por vez, mesmo com várias requisições em paralelo.
+    let renewing: Promise<string | null> | null = null
+    const renew = () => {
+      renewing ??= manager
+        .signinSilent()
+        .then((renewed) => renewed?.access_token ?? null)
+        .catch(() => null)
+        .finally(() => {
+          renewing = null
+        })
+      return renewing
+    }
     configureAuth({
+      // Token vencido (ex.: notebook dormiu e a renovação automática não
+      // rodou) ainda pode ser renovado pelo refresh token antes de deslogar.
       getAccessToken: async () => {
         const user = await manager.getUser()
-        return user && !user.expired ? user.access_token : null
+        if (!user) return null
+        return user.expired ? renew() : user.access_token
       },
       onUnauthorized: () => {
         void manager.removeUser()

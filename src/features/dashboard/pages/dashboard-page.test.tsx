@@ -34,11 +34,31 @@ describe('Painel', () => {
     expect(within(panel).getByRole('alert')).toBeInTheDocument()
   })
 
-  it('aviso de passar do teto quando o ritmo é alto', async () => {
+  it('avisa quando o teto já foi ultrapassado', async () => {
     const db = seed('completo')
     db.invoices.forEach((invoice) => (invoice.valor = '20000.00'))
     renderApp('/', undefined, db)
-    expect(await screen.findByText(/você passa do teto em/)).toBeInTheDocument()
+    expect(await screen.findByText(/Você já passou do teto/)).toBeInTheDocument()
+  })
+
+  it('falha da API mostra o erro com opção de tentar de novo', async () => {
+    // A empresa já está em cache; o resumo e as notas falham (404) depois.
+    const { db } = renderApp('/notas')
+    await screen.findByRole('searchbox', { name: 'Buscar notas' })
+    const company = db.company
+    db.company = null
+    const nav = screen.getByRole('navigation', { name: 'Principal' })
+    await userEvent.click(within(nav).getByRole('link', { name: 'Início' }))
+    expect(
+      await screen.findByText('Não foi possível carregar o resumo do faturamento')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Não foi possível carregar as últimas notas')
+    ).toBeInTheDocument()
+    db.company = company
+    const [retry] = screen.getAllByRole('button', { name: /Tentar de novo/ })
+    await userEvent.click(retry!)
+    expect(await screen.findByRole('meter')).toBeInTheDocument()
   })
 
   it('sem notas, convida a emitir a primeira', async () => {

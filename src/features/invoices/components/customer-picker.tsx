@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useCustomers, type Customer } from '@/features/customers'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { cn } from '@/lib/utils/cn'
-import { formatDocument } from '@/lib/utils/format'
+import { formatDocument, normalizeSearch } from '@/lib/utils/format'
 
 /** Busca de cliente salvo (nome ou início do documento) no servidor. */
 export function CustomerPicker({
@@ -31,7 +31,7 @@ export function CustomerPicker({
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const debounced = useDebouncedValue(search.trim(), 250)
+  const debounced = useDebouncedValue(normalizeSearch(search), 250)
   const customers = useCustomers(
     { search: debounced || undefined, limit: 8 },
     { enabled: open }

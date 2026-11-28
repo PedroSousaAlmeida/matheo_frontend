@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { UpdateCompanyPayload } from '../types/company-types'
 import {
   cnpjField,
   optionalEmail,
@@ -22,13 +23,22 @@ const companyFields = {
 }
 
 export const createCompanySchema = z.object({ cnpj: cnpjField, ...companyFields })
-/** Mesmo formulário do onboarding; o CNPJ é só exibido e não vai no PATCH. */
+/**
+ * Mesmo formulário do onboarding; o CNPJ é só exibido e não vai no PATCH.
+ * Campo opcional esvaziado vai como `null`: sem a chave o back manteria o
+ * valor antigo.
+ */
 export const updateCompanySchema = z
   .object({ cnpj: z.string(), ...companyFields })
-  .transform((values) => {
-    const { cnpj, ...payload } = values
+  .transform((values): UpdateCompanyPayload => {
+    const { cnpj, inscricaoMunicipal, email, telefone, ...required } = values
     void cnpj
-    return payload
+    return {
+      ...required,
+      inscricaoMunicipal: inscricaoMunicipal ?? null,
+      email: email ?? null,
+      telefone: telefone ?? null,
+    }
   })
 
 export type CreateCompanyForm = z.input<typeof createCompanySchema>

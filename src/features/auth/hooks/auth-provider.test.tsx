@@ -76,7 +76,7 @@ describe('AuthProvider', () => {
     expect(fake.signoutRedirect).toHaveBeenCalledOnce()
   })
 
-  it('entrega o token ao axios e limpa a sessão num 401', async () => {
+  it('entrega o token ao axios, renova o vencido e limpa a sessão num 401', async () => {
     const configure = vi.spyOn(axiosClientModule, 'configureAuth')
     const { fake, manager } = createFakeUserManager(fakeOidcUser())
     render(
@@ -87,7 +87,16 @@ describe('AuthProvider', () => {
     await waitFor(() => expect(configure).toHaveBeenCalled())
     const options = configure.mock.calls[0]?.[0]
     await expect(options?.getAccessToken()).resolves.toBe('token-de-teste')
+    // Vencido: tenta renovar pelo refresh token antes de desistir.
     fake.getUser.mockResolvedValueOnce(fakeOidcUser({ expired: true }))
+    fake.signinSilent.mockResolvedValueOnce(
+      fakeOidcUser({ access_token: 'renovado' })
+    )
+    await expect(options?.getAccessToken()).resolves.toBe('renovado')
+    fake.getUser.mockResolvedValueOnce(fakeOidcUser({ expired: true }))
+    fake.signinSilent.mockRejectedValueOnce(new Error('refresh expirou'))
+    await expect(options?.getAccessToken()).resolves.toBeNull()
+    fake.getUser.mockResolvedValueOnce(null)
     await expect(options?.getAccessToken()).resolves.toBeNull()
     options?.onUnauthorized()
     expect(fake.removeUser).toHaveBeenCalledOnce()

@@ -84,24 +84,53 @@ export function useCancelInvoice() {
   })
 }
 
-/** Abre o PDF numa aba nova ou baixa o XML. */
+type FileKind = 'pdf' | 'xml'
+
+function saveAs(url: string, name: string) {
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+}
+
+/**
+ * Abre o PDF numa aba nova ou baixa o XML.
+ *
+ * A aba do PDF é aberta já no clique (antes do download), senão o bloqueador
+ * de pop-up a barra por estar fora do gesto do usuário. Se mesmo assim não
+ * abrir, o PDF é baixado como arquivo.
+ */
 export function useDownloadInvoice() {
-  return useMutation({
-    mutationFn: async ({ id, kind }: { id: string; kind: 'pdf' | 'xml' }) => {
+  const mutation = useMutation({
+    mutationFn: async ({
+      id,
+      kind,
+      tab,
+    }: {
+      id: string
+      kind: FileKind
+      tab: Window | null
+    }) => {
       const blob = await invoicesServices.download(id, kind)
       const url = URL.createObjectURL(blob)
-      if (kind === 'pdf') window.open(url, '_blank', 'noopener')
-      else {
-        const link = document.createElement('a')
-        link.href = url
-        link.download = `nfse-${id}.xml`
-        link.click()
-      }
+      if (tab) tab.location.href = url
+      else saveAs(url, `nfse-${id}.${kind}`)
       setTimeout(() => URL.revokeObjectURL(url), 60_000)
     },
-    onError: (error) =>
+    onError: (error, { tab }) => {
+      tab?.close()
       toast.error('Não foi possível abrir o arquivo', {
         description: extractErrorMessage(error, 'Tente de novo.'),
-      }),
+      })
+    },
   })
+
+  /** Chamar direto no clique do botão. */
+  const download = (id: string, kind: FileKind) => {
+    const tab = kind === 'pdf' ? window.open('', '_blank') : null
+    if (tab) tab.opener = null
+    mutation.mutate({ id, kind, tab })
+  }
+
+  return { download, isPending: mutation.isPending }
 }
