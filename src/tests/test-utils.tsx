@@ -1,0 +1,87 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render } from '@testing-library/react'
+import { ThemeProvider } from 'next-themes'
+import type { User, UserManager } from 'oidc-client-ts'
+import { MemoryRouter } from 'react-router'
+import { vi } from 'vitest'
+import { AppRoutes } from '@/app-routes'
+import { AuthContext, type AuthContextValue } from '@/features/auth'
+
+export const SIGNED_IN: AuthContextValue = {
+  status: 'authenticated',
+  user: { name: 'Ana Paula Lima', email: 'ana@studio.com' },
+  login: vi.fn(async () => {}),
+  logout: vi.fn(async () => {}),
+}
+
+export const SIGNED_OUT: AuthContextValue = {
+  ...SIGNED_IN,
+  status: 'anonymous',
+  user: null,
+}
+
+export function renderApp(route = '/', auth: AuthContextValue = SIGNED_IN) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <MemoryRouter initialEntries={[route]}>
+      <ThemeProvider attribute="class">
+        <QueryClientProvider client={queryClient}>
+          <AuthContext.Provider value={auth}>
+            <AppRoutes />
+          </AuthContext.Provider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </MemoryRouter>
+  )
+}
+
+type Listener = (user: User) => void
+
+/** UserManager falso: guarda os listeners para o teste disparar eventos. */
+export function createFakeUserManager(initialUser: User | null = null) {
+  const loaded = new Set<Listener>()
+  const cleared = new Set<() => void>()
+  const fake = {
+    getUser: vi.fn(async () => initialUser),
+    removeUser: vi.fn(async () => {}),
+    signinRedirect: vi.fn(async () => {}),
+    signoutRedirect: vi.fn(async () => {}),
+    signinRedirectCallback: vi.fn(async () => initialUser),
+    events: {
+      addUserLoaded: (cb: Listener) => loaded.add(cb),
+      removeUserLoaded: (cb: Listener) => loaded.delete(cb),
+      addUserUnloaded: (cb: () => void) => cleared.add(cb),
+      removeUserUnloaded: (cb: () => void) => cleared.delete(cb),
+      addUserSignedOut: (cb: () => void) => cleared.add(cb),
+      removeUserSignedOut: (cb: () => void) => cleared.delete(cb),
+      addSilentRenewError: (cb: () => void) => cleared.add(cb),
+      removeSilentRenewError: (cb: () => void) => cleared.delete(cb),
+    },
+  }
+  return {
+    fake,
+    manager: fake as unknown as UserManager,
+    emitLoaded: (user: User) => loaded.forEach((cb) => cb(user)),
+    emitCleared: () => cleared.forEach((cb) => cb()),
+  }
+}
+
+export function fakeOidcUser(overrides: Partial<User> = {}): User {
+  return {
+    access_token: 'token-de-teste',
+    expired: false,
+    state: undefined,
+    profile: {
+      sub: 'user-1',
+      iss: 'http://localhost:3001/oidc',
+      aud: 'client',
+      exp: 0,
+      iat: 0,
+      name: 'Ana Paula Lima',
+      email: 'ana@studio.com',
+    },
+    ...overrides,
+  } as User
+}
