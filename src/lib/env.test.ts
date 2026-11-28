@@ -8,6 +8,7 @@ describe('readEnv', () => {
       oidcAuthority: 'http://localhost:8080/realms/matheo-dev',
       oidcClientId: 'matheo-frontend',
       appVersion: 'dev',
+      useMocks: false,
     })
   })
 
@@ -17,7 +18,9 @@ describe('readEnv', () => {
       VITE_OIDC_AUTHORITY: 'https://login.matheo.com.br/oidc/',
       VITE_OIDC_CLIENT_ID: 'spa',
       VITE_APP_VERSION: 'v1.2.0',
+      VITE_API_MOCKS: 'true',
     })
+    expect(env.useMocks).toBe(true)
     expect(env.apiUrl).toBe('https://api.matheo.com.br/api/v0')
     expect(env.oidcAuthority).toBe('https://login.matheo.com.br/oidc')
     expect(env.oidcClientId).toBe('spa')

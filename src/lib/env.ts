@@ -11,6 +11,8 @@ export function readEnv(raw: RawEnv) {
     ),
     oidcClientId: raw.VITE_OIDC_CLIENT_ID || 'matheo-frontend',
     appVersion: raw.VITE_APP_VERSION || 'dev',
+    /** Liga a API falsa de src/mocks (protótipos, sem back nem Keycloak). */
+    useMocks: raw.VITE_API_MOCKS === 'true',
   }
 }
 

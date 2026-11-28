@@ -28,3 +28,8 @@ window.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 }
+
+// Download de PDF/XML: jsdom não cria URLs de Blob nem abre abas.
+URL.createObjectURL ??= () => 'blob:teste'
+URL.revokeObjectURL ??= () => {}
+window.open = () => null

@@ -1,5 +1,5 @@
 import { Outlet } from 'react-router'
-import { AppSidebar } from './app-sidebar'
+import { AppSidebar, MobileNav } from './app-sidebar'
 import { BrandMark } from './brand-mark'
 import { UserMenu } from './user-menu'
 
@@ -14,10 +14,11 @@ export function AppLayout() {
             <UserMenu />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-24 sm:px-8 md:pb-12">
           <Outlet />
         </main>
       </div>
+      <MobileNav />
     </div>
   )
 }

@@ -5,7 +5,11 @@ import type { User, UserManager } from 'oidc-client-ts'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { AppRoutes } from '@/app-routes'
+import { Toaster } from '@/components/ui/sonner'
 import { AuthContext, type AuthContextValue } from '@/features/auth'
+import { axiosClient } from '@/lib/axios-client'
+import { createMockAdapter } from '@/mocks/mock-api'
+import { seed, type MockDb } from '@/mocks/mock-db'
 
 export const SIGNED_IN: AuthContextValue = {
   status: 'authenticated',
@@ -20,11 +24,17 @@ export const SIGNED_OUT: AuthContextValue = {
   user: null,
 }
 
-export function renderApp(route = '/', auth: AuthContextValue = SIGNED_IN) {
+export function renderApp(
+  route: string | { pathname: string; state?: unknown } = '/',
+  auth: AuthContextValue = SIGNED_IN,
+  db: MockDb = seed('completo')
+) {
+  // Toda chamada HTTP da tela cai na API falsa, no formato do contrato.
+  axiosClient.defaults.adapter = createMockAdapter({ db })
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  return render(
+  const view = render(
     <MemoryRouter initialEntries={[route]}>
       <ThemeProvider attribute="class">
         <QueryClientProvider client={queryClient}>
@@ -32,9 +42,11 @@ export function renderApp(route = '/', auth: AuthContextValue = SIGNED_IN) {
             <AppRoutes />
           </AuthContext.Provider>
         </QueryClientProvider>
+        <Toaster />
       </ThemeProvider>
     </MemoryRouter>
   )
+  return { ...view, db, queryClient }
 }
 
 type Listener = (user: User) => void
