@@ -58,7 +58,9 @@ describe('Painel', () => {
     db.company = company
     const [retry] = screen.getAllByRole('button', { name: /Tentar de novo/ })
     await userEvent.click(retry!)
-    expect(await screen.findByRole('meter')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('meter', { name: 'Uso do teto anual' })
+    ).toBeInTheDocument()
   })
 
   it('sem notas, convida a emitir a primeira', async () => {

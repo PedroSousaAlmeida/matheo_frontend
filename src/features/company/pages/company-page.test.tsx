@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { seed } from '@/mocks/mock-db'
@@ -8,7 +8,8 @@ describe('Empresa', () => {
   it('mostra os dados e salva alterações (o CNPJ não muda)', async () => {
     const { db } = renderApp('/empresa')
     const name = await screen.findByLabelText('Razão social')
-    expect(screen.getByText('45.723.174/0001-10')).toBeInTheDocument()
+    const data = screen.getByRole('region', { name: 'Dados da empresa' })
+    expect(within(data).getByText('45.723.174/0001-10')).toBeInTheDocument()
     const save = screen.getByRole('button', { name: 'Salvar alterações' })
     expect(save).toBeDisabled()
     await userEvent.clear(name)
