@@ -1,0 +1,165 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/instrument-sans';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Tema do MATHEO. A marca é um laranja damasco suave (--primary).
+ * Trocar a identidade de um cliente é mudar só estes tokens, nunca componente
+ * (vault: 02-Stack-e-Libs/Biblioteca de Componentes).
+ *
+ * Contraste: o laranja claro nunca carrega texto branco. Sobre ele vai o
+ * marrom de --primary-foreground (AA). Texto/link laranja usa --brand-strong.
+ */
+:root {
+  --radius: 0.75rem;
+
+  --background: #fbfaf9;
+  --foreground: #231c17;
+  --card: #ffffff;
+  --card-foreground: #231c17;
+  --popover: #ffffff;
+  --popover-foreground: #231c17;
+
+  --primary: #ffa463;
+  --primary-foreground: #3a1a04;
+  --secondary: #f2efec;
+  --secondary-foreground: #3b302a;
+  --muted: #f2efec;
+  --muted-foreground: #6b625b;
+  --accent: #ffeadb;
+  --accent-foreground: #7a3510;
+  --destructive: #c92a2a;
+
+  --border: #e8e3df;
+  --input: #ddd6d0;
+  --ring: #f08a3e;
+
+  /* Tons da marca para usos pontuais (realces, ilustração, links). */
+  --brand-soft: #fff3ea;
+  --brand-tint: #ffd9bd;
+  --brand-strong: #b4500f;
+
+  /* Estados de nota fiscal. */
+  --success: #2f7d4f;
+  --warning: #a86200;
+
+  --sidebar: #fff7f1;
+  --sidebar-foreground: #3b302a;
+  --sidebar-primary: #ffa463;
+  --sidebar-primary-foreground: #3a1a04;
+  --sidebar-accent: #ffe6d3;
+  --sidebar-accent-foreground: #6e2f0c;
+  --sidebar-border: #f3e2d5;
+  --sidebar-ring: #f08a3e;
+}
+
+.dark {
+  --background: #17120f;
+  --foreground: #f5efea;
+  --card: #201a16;
+  --card-foreground: #f5efea;
+  --popover: #241d19;
+  --popover-foreground: #f5efea;
+
+  --primary: #ffb07a;
+  --primary-foreground: #3a1a04;
+  --secondary: #2c2520;
+  --secondary-foreground: #ede4dc;
+  --muted: #2a231e;
+  --muted-foreground: #b3a79d;
+  --accent: #3d2617;
+  --accent-foreground: #ffd2b0;
+  --destructive: #f06a6a;
+
+  --border: #382f29;
+  --input: #463b33;
+  --ring: #ffb07a;
+
+  --brand-soft: #2a1d14;
+  --brand-tint: #5a3720;
+  --brand-strong: #ffb98a;
+
+  --success: #6fcf97;
+  --warning: #f2b45a;
+
+  --sidebar: #1c1612;
+  --sidebar-foreground: #ede4dc;
+  --sidebar-primary: #ffb07a;
+  --sidebar-primary-foreground: #3a1a04;
+  --sidebar-accent: #33241a;
+  --sidebar-accent-foreground: #ffd2b0;
+  --sidebar-border: #2e251f;
+  --sidebar-ring: #ffb07a;
+}
+
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    'Bricolage Grotesque Variable', 'Instrument Sans Variable', ui-sans-serif,
+    system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-strong: var(--brand-strong);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+    text-wrap: balance;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
