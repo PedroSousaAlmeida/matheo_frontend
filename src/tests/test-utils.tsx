@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { ThemeProvider } from 'next-themes'
 import type { User, UserManager } from 'oidc-client-ts'
 import { MemoryRouter } from 'react-router'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import { AppRoutes } from '@/app-routes'
 import { Toaster } from '@/components/ui/sonner'
 import { AuthContext, type AuthContextValue } from '@/features/auth'
@@ -97,4 +98,13 @@ export function fakeOidcUser(overrides: Partial<User> = {}): User {
     },
     ...overrides,
   } as User
+}
+
+/** Escolhe estado e cidade no seletor de município. */
+export async function pickMunicipality(uf: string, cidade: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Estado' }))
+  await userEvent.click(await screen.findByRole('option', { name: uf }))
+  await waitFor(() => expect(screen.getByLabelText('Município')).toBeEnabled())
+  await userEvent.click(screen.getByLabelText('Município'))
+  await userEvent.click(await screen.findByRole('option', { name: cidade }))
 }

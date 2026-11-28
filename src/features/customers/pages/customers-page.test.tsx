@@ -212,4 +212,57 @@ describe('Clientes', () => {
       await screen.findByText('Não foi possível carregar os clientes')
     ).toBeInTheDocument()
   })
+
+  it('CNPJ do cliente preenche nome e avisa se está baixado', async () => {
+    renderApp('/clientes')
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Novo cliente' })
+    )
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(
+      within(dialog).getByLabelText('CPF ou CNPJ'),
+      '30184756000107'
+    )
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText('Nome ou razão social')).toHaveValue(
+        'BRUNO ALVES REFORMAS 98765432100'
+      )
+    )
+    expect(within(dialog).getByText(/situação BAIXADA/)).toBeInTheDocument()
+  })
+
+  it('aviso que não é grave (não é MEI) não aparece no cadastro de cliente', async () => {
+    const db = seed('completo')
+    db.customers = db.customers.filter((c) => c.documento !== '11444777000161')
+    renderApp('/clientes', undefined, db)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Novo cliente' })
+    )
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(
+      within(dialog).getByLabelText('CPF ou CNPJ'),
+      '11444777000161'
+    )
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText(/E-mail/)).toHaveValue(
+        'financeiro@paodourado.com.br'
+      )
+    )
+    expect(
+      within(dialog).queryByText(/não aparece como MEI/)
+    ).not.toBeInTheDocument()
+  })
+
+  it('na edição, o nome cadastrado não é trocado pela consulta', async () => {
+    renderApp('/clientes')
+    await openActions('Padaria Pão Dourado')
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar cliente' })
+    expect(
+      within(dialog).queryByText(/Consultando o CNPJ/)
+    ).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Nome ou razão social')).toHaveValue(
+      'Padaria Pão Dourado'
+    )
+  })
 })

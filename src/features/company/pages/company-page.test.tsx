@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { seed } from '@/mocks/mock-db'
-import { renderApp } from '@/tests/test-utils'
+import { pickMunicipality, renderApp } from '@/tests/test-utils'
 
 describe('Empresa', () => {
   it('mostra os dados e salva alterações (o CNPJ não muda)', async () => {
@@ -79,5 +79,17 @@ describe('Empresa', () => {
       await screen.findByRole('button', { name: 'Trocar certificado' })
     ).toBeInTheDocument()
     expect(screen.queryByText(/faltam/)).not.toBeInTheDocument()
+  })
+
+  it('troca o município pelo seletor de estado e cidade', async () => {
+    const { db } = renderApp('/empresa')
+    await waitFor(() =>
+      expect(screen.getByLabelText('Município')).toHaveTextContent('São Paulo')
+    )
+    await pickMunicipality('RJ', 'Niterói')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Salvar alterações' })
+    )
+    await waitFor(() => expect(db.company?.codigoMunicipio).toBe('3303302'))
   })
 })

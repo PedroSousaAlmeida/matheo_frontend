@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { seed } from '@/mocks/mock-db'
@@ -134,5 +134,21 @@ describe('Emitir nota', () => {
     )
     expect(screen.getByLabelText('Descrição')).toHaveValue(rejected.descricao)
     expect(screen.getByLabelText(/Salvar este cliente/)).not.toBeChecked()
+  })
+
+  it('cliente novo com CNPJ vem preenchido pelo cadastro público', async () => {
+    renderApp('/notas/nova')
+    await userEvent.type(
+      await screen.findByLabelText('CPF ou CNPJ'),
+      '48291037000142'
+    )
+    await waitFor(() =>
+      expect(screen.getByLabelText('Nome ou razão social')).toHaveValue(
+        'MARINA COSTA FOTOGRAFIA 32145698700'
+      )
+    )
+    expect(screen.getByLabelText(/E-mail/)).toHaveValue(
+      'contato@marinacosta.com.br'
+    )
   })
 })

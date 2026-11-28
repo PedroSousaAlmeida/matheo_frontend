@@ -16,6 +16,7 @@ import type {
 import { isValidCnpj, isValidCpf } from '@/schemas/document-schemas'
 import type { ApiErrorResponse } from '@/types/api-response-types'
 import { buildInvoice, computeAlerts, uuid, type MockDb } from './mock-db'
+import { CNPJ_REGISTRY, MUNICIPALITIES, UNAVAILABLE_CNPJ } from './mock-lookup'
 
 /**
  * API falsa do MATHEO, no formato do contrato do back (docs/openapi.json).
@@ -444,6 +445,28 @@ export function createMockAdapter({
           )
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
         return { status: 200, data: paginate(items, query) }
+      },
+    ],
+    // Consultas públicas: funcionam sem empresa e com teste vencido.
+    [
+      'GET',
+      /^\/lookup\/cnpj$/,
+      ({ query }) => {
+        const cnpj = (query.cnpj ?? '').replace(/[\s./-]/g, '')
+        if (!/^\d{14}$/.test(cnpj) || !isValidCnpj(cnpj))
+          fail(400, 'Validation failed', ['cnpj must be a valid CNPJ'])
+        if (cnpj === UNAVAILABLE_CNPJ) fail(503, 'BrasilAPI unavailable')
+        const found = CNPJ_REGISTRY[cnpj] ?? fail(404, 'CNPJ not found')
+        return { status: 200, data: found }
+      },
+    ],
+    [
+      'GET',
+      /^\/lookup\/municipios$/,
+      ({ query }) => {
+        const uf = (query.uf ?? '').toUpperCase()
+        const municipios = MUNICIPALITIES[uf] ?? fail(400, 'Invalid UF')
+        return { status: 200, data: { uf, municipios } }
       },
     ],
     [

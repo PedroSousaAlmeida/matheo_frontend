@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useMyCompany } from '@/features/company'
+import { CnpjLookupStatus, useCustomerAutofill } from '@/features/lookup'
 import type { Customer } from '@/features/customers'
 import { cn } from '@/lib/utils/cn'
 import {
@@ -133,6 +134,14 @@ export default function NewInvoicePage() {
   })
   const watched = useWatch({ control })
   const form: InvoiceFormValues = { ...EMPTY_INVOICE_FORM, ...watched }
+  const lookup = useCustomerAutofill(
+    form.mode === 'new' ? form.tomadorDocumento : '',
+    { nome: form.tomadorNome, email: form.tomadorEmail },
+    (field, value) =>
+      setValue(field === 'nome' ? 'tomadorNome' : 'tomadorEmail', value, {
+        shouldValidate: true,
+      })
+  )
 
   if (create.data)
     return (
@@ -251,6 +260,12 @@ export default function NewInvoicePage() {
                     }}
                   />
                 </FormField>
+                <div className="sm:order-last sm:col-span-2">
+                  <CnpjLookupStatus
+                    lookup={lookup}
+                    alerts="critical"
+                  />
+                </div>
                 <FormField
                   id="tomadorNome"
                   label="Nome ou razão social"

@@ -20,6 +20,13 @@ Com `VITE_API_MOCKS=true` no `.env.local`, as chamadas HTTP vão para uma API fa
 - `?cenario=completo` volta aos dados de exemplo (empresa, certificado, clientes e 22 notas).
 - Na emissão, uma descrição com **"rejeitar"** simula a recusa da Receita (422) e uma com **"fisco fora"** simula a Receita fora do ar (502, a nota fica aguardando).
 - No envio do certificado, a senha **"errada"** simula a senha inválida.
+- Consulta de CNPJ (onboarding e cadastro de cliente):
+  - `48.291.037/0001-42`: MEI ativo em Campinas, preenche tudo;
+  - `27.551.983/0001-00`: saiu do MEI (aviso);
+  - `30.184.756/0001-07`: CNPJ baixado (aviso grave);
+  - `61.330.842/0001-04`: sem município (pede para escolher);
+  - `99.999.999/0001-91`: consulta fora do ar (preenchimento à mão);
+  - qualquer outro CNPJ válido: não encontrado.
 
 Com a variável desligada, a API falsa não entra no build.
 

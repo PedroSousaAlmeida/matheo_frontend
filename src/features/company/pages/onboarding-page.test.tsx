@@ -1,18 +1,19 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { seed } from '@/mocks/mock-db'
-import { renderApp } from '@/tests/test-utils'
+import { pickMunicipality, renderApp } from '@/tests/test-utils'
 
 const pfx = new File(['x'], 'empresa.pfx', { type: 'application/x-pkcs12' })
 
+/** CNPJ fora do cadastro público (404): tudo à mão. */
 async function fillCompany() {
-  await userEvent.type(await screen.findByLabelText('CNPJ'), '11444777000161')
+  await userEvent.type(await screen.findByLabelText('CNPJ'), '52337715000138')
+  expect(
+    await screen.findByText(/Não achamos este CNPJ no cadastro público/)
+  ).toBeInTheDocument()
   await userEvent.type(screen.getByLabelText('Razão social'), 'Minha MEI')
-  await userEvent.type(
-    screen.getByLabelText('Código do município (IBGE)'),
-    '3550308'
-  )
+  await pickMunicipality('SP', 'São Paulo')
   await userEvent.type(screen.getByLabelText(/Telefone/), '11987654321')
 }
 
@@ -35,15 +36,13 @@ describe('Onboarding', () => {
       await screen.findByText('CNPJ inválido. Confira os números.')
     ).toBeInTheDocument()
     expect(screen.getByText('Informe a razão social.')).toBeInTheDocument()
-    expect(
-      screen.getByText('O código do município tem 7 números.')
-    ).toBeInTheDocument()
+    expect(screen.getByText('Escolha o estado e a cidade.')).toBeInTheDocument()
   })
 
   it('cria a empresa, envia o certificado e entra no painel', async () => {
     const { db } = renderApp('/comecar', undefined, seed('novo'))
     await fillCompany()
-    expect(screen.getByLabelText('CNPJ')).toHaveValue('11.444.777/0001-61')
+    expect(screen.getByLabelText('CNPJ')).toHaveValue('52.337.715/0001-38')
     await userEvent.click(
       screen.getByRole('button', { name: 'Salvar e continuar' })
     )
@@ -52,7 +51,8 @@ describe('Onboarding', () => {
       await screen.findByRole('heading', { name: 'Certificado digital' })
     ).toBeInTheDocument()
     expect(db.company).toMatchObject({
-      cnpj: '11444777000161',
+      cnpj: '52337715000138',
+      codigoMunicipio: '3550308',
       telefone: '11987654321',
     })
 
@@ -130,5 +130,79 @@ describe('Onboarding', () => {
     expect(
       await screen.findByRole('heading', { name: 'Olá, Ana' })
     ).toBeInTheDocument()
+  })
+
+  it('CNPJ de MEI preenche razão social, município, e-mail e telefone', async () => {
+    const { db } = renderApp('/comecar', undefined, seed('novo'))
+    await userEvent.type(await screen.findByLabelText('CNPJ'), '48291037000142')
+    expect(
+      await screen.findByText(/Preenchemos com o cadastro público/)
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByLabelText('Razão social')).toHaveValue(
+        'MARINA COSTA FOTOGRAFIA 32145698700'
+      )
+    )
+    expect(await screen.findByLabelText('Município')).toHaveTextContent(
+      'Campinas'
+    )
+    expect(screen.getByLabelText(/E-mail da empresa/)).toHaveValue(
+      'contato@marinacosta.com.br'
+    )
+    expect(screen.getByLabelText(/Telefone/)).toHaveValue('(19) 98877-6655')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Salvar e continuar' })
+    )
+    await screen.findByRole('heading', { name: 'Certificado digital' })
+    expect(db.company).toMatchObject({ codigoMunicipio: '3509502' })
+  })
+
+  it('trocar de CNPJ troca o que veio da consulta e mostra o aviso', async () => {
+    renderApp('/comecar', undefined, seed('novo'))
+    const cnpj = await screen.findByLabelText('CNPJ')
+    await userEvent.type(cnpj, '48291037000142')
+    await screen.findByText(/Preenchemos com o cadastro público/)
+    await userEvent.clear(cnpj)
+    await userEvent.type(cnpj, '27551983000100')
+    expect(
+      await screen.findByText(/saiu do MEI em 31\/12\/2025/)
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByLabelText('Razão social')).toHaveValue(
+        'CARLA MENDES ESTETICA 45678912300'
+      )
+    )
+    expect(screen.getByLabelText(/E-mail da empresa/)).toHaveValue('')
+    expect(await screen.findByLabelText('Município')).toHaveTextContent(
+      'Rio de Janeiro'
+    )
+  })
+
+  it('o que a pessoa digitou não é sobrescrito pela consulta', async () => {
+    renderApp('/comecar', undefined, seed('novo'))
+    await userEvent.type(await screen.findByLabelText('Razão social'), 'Meu nome')
+    await userEvent.type(screen.getByLabelText('CNPJ'), '48291037000142')
+    await screen.findByText(/Preenchemos com o cadastro público/)
+    expect(screen.getByLabelText('Razão social')).toHaveValue('Meu nome')
+  })
+
+  it('sem município no cadastro público, pede para escolher', async () => {
+    renderApp('/comecar', undefined, seed('novo'))
+    await userEvent.type(await screen.findByLabelText('CNPJ'), '61330842000104')
+    expect(
+      await screen.findByText(/Não identificamos o município/)
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Município')).toHaveTextContent(
+      'Escolha o estado primeiro'
+    )
+  })
+
+  it('consulta fora do ar libera o preenchimento à mão', async () => {
+    renderApp('/comecar', undefined, seed('novo'))
+    await userEvent.type(await screen.findByLabelText('CNPJ'), '99999999000191')
+    expect(
+      await screen.findByText(/A consulta do CNPJ está fora do ar agora/)
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Razão social')).toBeEnabled()
   })
 })

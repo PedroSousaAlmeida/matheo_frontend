@@ -283,6 +283,46 @@ describe('API falsa: clientes, avisos e rotas desconhecidas', () => {
     expect((await failure(http.delete(`/customers/${id}`))).status).toBe(402)
   })
 
+  it('consulta de CNPJ: encontrado, inválido, desconhecido e fora do ar', async () => {
+    const { http } = client(seed('novo'))
+    const found = await http.get('/lookup/cnpj', {
+      params: { cnpj: '48.291.037/0001-42' },
+    })
+    expect(found.data).toMatchObject({ codigoMunicipio: '3509502', alertas: [] })
+    expect(
+      (await failure(http.get('/lookup/cnpj', { params: { cnpj: 'abc' } })))
+        .status
+    ).toBe(400)
+    expect(
+      (
+        await failure(
+          http.get('/lookup/cnpj', { params: { cnpj: '52337715000138' } })
+        )
+      ).status
+    ).toBe(404)
+    expect(
+      (
+        await failure(
+          http.get('/lookup/cnpj', { params: { cnpj: '99999999000191' } })
+        )
+      ).status
+    ).toBe(503)
+  })
+
+  it('municípios por UF', async () => {
+    const { http } = client(seed('novo'))
+    const sp = await http.get('/lookup/municipios', { params: { uf: 'sp' } })
+    expect(sp.data.uf).toBe('SP')
+    expect(sp.data.municipios).toContainEqual({
+      codigo: '3550308',
+      nome: 'SÃO PAULO',
+    })
+    expect(
+      (await failure(http.get('/lookup/municipios', { params: { uf: 'XX' } })))
+        .status
+    ).toBe(400)
+  })
+
   it('devolve os avisos calculados', async () => {
     const { http } = client(seed('completo', NOW))
     const { data } = await http.get('/alerts')

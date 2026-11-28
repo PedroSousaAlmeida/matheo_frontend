@@ -37,6 +37,7 @@ function CompanyDataForm({ company }: { company: Company }) {
   const update = useUpdateCompany()
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isDirty },
     reset,
@@ -64,6 +65,7 @@ function CompanyDataForm({ company }: { company: Company }) {
       <div className="grid gap-5 sm:grid-cols-2">
         <CompanyFields
           register={register}
+          control={control}
           errors={errors}
         />
       </div>

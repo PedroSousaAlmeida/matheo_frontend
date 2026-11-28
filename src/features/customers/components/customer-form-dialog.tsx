@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AxiosError } from 'axios'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { FormField } from '@/components/_shared/form-field'
 import { Notice } from '@/components/_shared/notice'
 import { Button } from '@/components/ui/button'
@@ -15,7 +15,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { extractErrorMessage } from '@/lib/utils/extract-error-message'
-import { formatDocument, formatPhone } from '@/lib/utils/format'
+import { CnpjLookupStatus, useCustomerAutofill } from '@/features/lookup'
+import { formatDocument, formatPhone, onlyDigits } from '@/lib/utils/format'
 import { useCreateCustomer, useUpdateCustomer } from '../hooks/customers-hooks'
 import {
   customerFormSchema,
@@ -48,8 +49,10 @@ function CustomerForm({
   const mutation = customer ? update : create
   const {
     register,
+    control,
     handleSubmit,
     setError,
+    setValue,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(customerFormSchema),
@@ -57,6 +60,16 @@ function CustomerForm({
   })
   const documento = register('documento')
   const telefone = register('telefone')
+  const [typedDoc = '', nome = '', email = ''] = useWatch({
+    control,
+    name: ['documento', 'nome', 'email'],
+  })
+  // Na edição só consulta se o documento mudou.
+  const lookupDoc =
+    customer && onlyDigits(typedDoc) === customer.documento ? '' : typedDoc
+  const lookup = useCustomerAutofill(lookupDoc, { nome, email }, (field, value) =>
+    setValue(field, value, { shouldValidate: true, shouldDirty: true })
+  )
 
   const onError = (error: unknown) => {
     if (isDuplicate(error))
@@ -95,6 +108,12 @@ function CustomerForm({
             }}
           />
         </FormField>
+        <div className="sm:order-last sm:col-span-2">
+          <CnpjLookupStatus
+            lookup={lookup}
+            alerts="critical"
+          />
+        </div>
         <FormField
           id="customer-nome"
           label="Nome ou razão social"
