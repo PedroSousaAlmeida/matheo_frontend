@@ -19,6 +19,9 @@ const NewInvoicePage = lazy(
 const InvoiceDetailPage = lazy(
   () => import('@/features/invoices/pages/invoice-detail-page')
 )
+const CustomersPage = lazy(
+  () => import('@/features/customers/pages/customers-page')
+)
 const CompanyPage = lazy(() => import('@/features/company/pages/company-page'))
 const NotFoundPage = lazy(() => import('@/pages/not-found-page'))
 
@@ -56,6 +59,10 @@ export function AppRoutes() {
               <Route
                 path="/notas/:id"
                 element={<InvoiceDetailPage />}
+              />
+              <Route
+                path="/clientes"
+                element={<CustomersPage />}
               />
               <Route
                 path="/empresa"

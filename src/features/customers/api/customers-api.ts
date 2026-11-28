@@ -1,6 +1,11 @@
 import { axiosClient } from '@/lib/axios-client'
 import type { Paginated } from '@/types/api-response-types'
-import type { Customer, CustomerListParams } from '../types/customers-types'
+import type {
+  CreateCustomerPayload,
+  Customer,
+  CustomerListParams,
+  UpdateCustomerPayload,
+} from '../types/customers-types'
 
 const BASE_URL = '/customers'
 
@@ -11,5 +16,23 @@ export const customersServices = {
       params,
     })
     return response.data
+  },
+
+  create: async (payload: CreateCustomerPayload) => {
+    const response = await axiosClient.post<Customer>(BASE_URL, payload)
+    return response.data
+  },
+
+  update: async (id: string, payload: UpdateCustomerPayload) => {
+    const response = await axiosClient.patch<Customer>(
+      `${BASE_URL}/${id}`,
+      payload
+    )
+    return response.data
+  },
+
+  /** Notas antigas do cliente continuam intactas (ficam sem vínculo). */
+  remove: async (id: string) => {
+    await axiosClient.delete(`${BASE_URL}/${id}`)
   },
 }

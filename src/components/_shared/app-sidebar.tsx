@@ -72,7 +72,7 @@ export function MobileNav() {
       aria-label="Principal no celular"
       className="fixed inset-x-0 bottom-0 z-20 border-t bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
           <li key={to}>
             <NavLink

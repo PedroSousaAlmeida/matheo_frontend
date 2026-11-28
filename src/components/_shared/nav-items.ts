@@ -1,4 +1,4 @@
-import { Building2, FileText, House, type LucideIcon } from 'lucide-react'
+import { Building2, FileText, House, Users, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -10,5 +10,6 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Início', icon: House },
   { to: '/notas', label: 'Notas', icon: FileText },
+  { to: '/clientes', label: 'Clientes', icon: Users },
   { to: '/empresa', label: 'Empresa', icon: Building2 },
 ]

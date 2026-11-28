@@ -101,6 +101,20 @@ export function createMockAdapter({
     return db.invoices.find((i) => i.id === id) ?? fail(404, 'Invoice not found')
   }
 
+  const findCustomer = (id = '') => {
+    requireCompany()
+    return (
+      db.customers.find((c) => c.id === id) ?? fail(404, 'Customer not found')
+    )
+  }
+
+  const checkDocument = (documento: string, field: string) => {
+    const valid =
+      documento.length === 11 ? isValidCpf(documento) : isValidCnpj(documento)
+    if (!valid)
+      fail(400, 'Validation failed', [`${field} must be a valid CPF or CNPJ`])
+  }
+
   const totals = (from: number) => {
     const issued = db.invoices.filter(
       (i) => i.status === 'ISSUED' && new Date(i.createdAt).getTime() >= from
@@ -346,6 +360,73 @@ export function createMockAdapter({
           updatedAt: at,
         })
         return { status: 200, data: invoice }
+      },
+    ],
+    [
+      'POST',
+      /^\/customers$/,
+      ({ body }) => {
+        requireActivePlan()
+        const input = asRecord(body)
+        const documento = String(input.documento ?? '')
+        checkDocument(documento, 'documento')
+        if (db.customers.some((c) => c.documento === documento))
+          fail(409, 'Customer document already registered')
+        const at = new Date(now()).toISOString()
+        const customer = {
+          id: uuid(),
+          documento,
+          nome: String(input.nome ?? ''),
+          email: typeof input.email === 'string' ? input.email : null,
+          telefone: typeof input.telefone === 'string' ? input.telefone : null,
+          createdAt: at,
+          updatedAt: at,
+        }
+        db.customers.push(customer)
+        return { status: 201, data: customer }
+      },
+    ],
+    [
+      'PATCH',
+      /^\/customers\/(?<id>[^/]+)$/,
+      ({ params, body }) => {
+        requireActivePlan()
+        const customer = findCustomer(params.id)
+        const input = asRecord(body)
+        if (input.documento === null || input.nome === null)
+          fail(400, 'Validation failed', ['documento and nome cannot be null'])
+        if (typeof input.documento === 'string') {
+          checkDocument(input.documento, 'documento')
+          if (
+            db.customers.some(
+              (c) => c.documento === input.documento && c.id !== customer.id
+            )
+          )
+            fail(409, 'Customer document already registered')
+          customer.documento = input.documento
+        }
+        if (typeof input.nome === 'string') customer.nome = input.nome
+        // null limpa; ausente não muda (mesmo contrato do back).
+        if ('email' in input)
+          customer.email = typeof input.email === 'string' ? input.email : null
+        if ('telefone' in input)
+          customer.telefone =
+            typeof input.telefone === 'string' ? input.telefone : null
+        customer.updatedAt = new Date(now()).toISOString()
+        return { status: 200, data: customer }
+      },
+    ],
+    [
+      'DELETE',
+      /^\/customers\/(?<id>[^/]+)$/,
+      ({ params }) => {
+        requireActivePlan()
+        const customer = findCustomer(params.id)
+        db.customers = db.customers.filter((c) => c.id !== customer.id)
+        db.invoices.forEach((i) => {
+          if (i.customerId === customer.id) i.customerId = null
+        })
+        return { status: 204 }
       },
     ],
     [

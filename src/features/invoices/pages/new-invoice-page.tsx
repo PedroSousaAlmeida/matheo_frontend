@@ -32,12 +32,20 @@ import {
 } from '../schemas/invoice-schemas'
 import type { Invoice } from '../types/invoices-types'
 
-/** "Emitir novamente" de uma nota rejeitada chega com a nota no state. */
-function prefillFrom(state: unknown): InvoiceFormValues {
-  const invoice =
-    typeof state === 'object' && state !== null && 'prefill' in state ?
-      (state.prefill as Invoice)
-    : null
+const fromState = (state: unknown, key: string): unknown =>
+  typeof state === 'object' && state !== null && key in state ?
+    (state as Record<string, unknown>)[key]
+  : undefined
+
+/**
+ * Valores iniciais. "Emitir novamente" de uma nota rejeitada chega com a nota
+ * (`prefill`); "Emitir nota" na tela de clientes chega com o cliente.
+ */
+function initialValues(state: unknown): InvoiceFormValues {
+  const customer = fromState(state, 'customer') as Customer | undefined
+  if (customer)
+    return { ...EMPTY_INVOICE_FORM, mode: 'saved', customerId: customer.id }
+  const invoice = fromState(state, 'prefill') as Invoice | undefined
   if (!invoice) return EMPTY_INVOICE_FORM
   return {
     ...EMPTY_INVOICE_FORM,
@@ -108,7 +116,9 @@ export default function NewInvoicePage() {
   const location = useLocation()
   const company = useMyCompany()
   const create = useCreateInvoice()
-  const [customer, setCustomer] = useState<Customer | null>(null)
+  const [customer, setCustomer] = useState<Customer | null>(
+    () => (fromState(location.state, 'customer') as Customer | undefined) ?? null
+  )
   const [today] = useState(() => new Date().toISOString())
   const {
     register,
@@ -119,7 +129,7 @@ export default function NewInvoicePage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(invoiceFormSchema),
-    defaultValues: prefillFrom(location.state),
+    defaultValues: initialValues(location.state),
   })
   const watched = useWatch({ control })
   const form: InvoiceFormValues = { ...EMPTY_INVOICE_FORM, ...watched }
