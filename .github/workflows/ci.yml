@@ -1,0 +1,33 @@
+name: CI
+
+# Gate de todo PR para dev, qas e main e de todo push na dev. Também é
+# chamado (workflow_call) pelo release-rc.yml. Os nomes dos jobs são os status
+# checks obrigatórios do ruleset. Template: ci-templates/ci-node.yml.
+on:
+  pull_request:
+    branches: [dev, qas, main]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Node
+    uses: TeamDevSolutionsBI/ci-templates/.github/workflows/ci-node.yml@v1
+    with:
+      node-version-file: .nvmrc
+      lint-command: npm run lint
+      format-command: npx prettier --check .
+      # tsc -b: project references (tsconfig.app + tsconfig.node).
+      typecheck-command: npx tsc -b
+      # Gate de 80% de cobertura (thresholds em vite.config.ts).
+      test-command: npm run test:coverage
+      build-command: npm run build

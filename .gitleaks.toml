@@ -1,0 +1,4 @@
+title = "Configuração do Gitleaks do matheo_frontend"
+
+[extend]
+useDefault = true
