@@ -3,9 +3,11 @@ import type {
   CnpjLookup,
   Municipality,
 } from '@/features/lookup/types/lookup-types'
+import { apiError, type StubRequest, type StubRoutes } from './api-stub'
 
 /**
- * Cadastro público falso (GET /lookup/cnpj), um CNPJ por situação:
+ * Respostas de exemplo do GET /lookup/cnpj (formato da API real), um CNPJ por
+ * situação:
  * - 48291037000142 MEI ativo (onboarding feliz)
  * - 12ABC34501DE35 MEI ativo com CNPJ alfanumérico (IN RFB 2.229/2024)
  * - 30184756000107 CNPJ baixado (CNPJ_INACTIVE)
@@ -16,7 +18,7 @@ import type {
  */
 export const UNAVAILABLE_CNPJ = '99999999000191'
 
-/** UF cuja lista de municípios simula a BrasilAPI fora do ar (503). */
+/** UF cuja lista de municípios responde como a BrasilAPI fora do ar (503). */
 export const UNAVAILABLE_UF = 'RR'
 
 const MEI_ON = { optante: true, dataOpcao: '2021-03-10', dataExclusao: null }
@@ -220,3 +222,23 @@ export const MUNICIPALITIES: Record<string, Municipality[]> = Object.fromEntries
     list.map(([codigo, nome]) => ({ codigo: codigo!, nome: nome! })),
   ])
 )
+
+/**
+ * GET /lookup/cnpj e /lookup/municipios respondendo com os exemplos acima.
+ * CNPJ fora da lista: 404, como a API real para CNPJ não encontrado.
+ */
+export function lookupRoutes(): StubRoutes {
+  return {
+    'GET /lookup/cnpj': ({ query }: StubRequest) => {
+      const cnpj = (query.cnpj ?? '').toUpperCase().replace(/[\s./-]/g, '')
+      if (cnpj === UNAVAILABLE_CNPJ) return apiError(503, 'BrasilAPI unavailable')
+      return CNPJ_REGISTRY[cnpj] ?? apiError(404, 'CNPJ not found')
+    },
+    'GET /lookup/municipios': ({ query }: StubRequest) => {
+      const uf = (query.uf ?? '').toUpperCase()
+      if (uf === UNAVAILABLE_UF) return apiError(503, 'BrasilAPI unavailable')
+      const municipios = MUNICIPALITIES[uf]
+      return municipios ? { uf, municipios } : apiError(400, 'Invalid UF')
+    },
+  }
+}

@@ -9,8 +9,8 @@ import { AppRoutes } from '@/app-routes'
 import { Toaster } from '@/components/ui/sonner'
 import { AuthContext, type AuthContextValue } from '@/features/auth'
 import { axiosClient } from '@/lib/axios-client'
-import { createMockAdapter } from '@/mocks/mock-api'
-import { seed, type MockDb } from '@/mocks/mock-db'
+import { createApiStub, type ApiStub, type StubRoutes } from './api-stub'
+import { accountRoutes } from './fixtures'
 
 export const SIGNED_IN: AuthContextValue = {
   status: 'authenticated',
@@ -25,13 +25,28 @@ export const SIGNED_OUT: AuthContextValue = {
   user: null,
 }
 
+let currentApi: ApiStub | null = null
+
+/** Chamadas do último teste que ficaram sem resposta definida (e zera). */
+export function takeUnhandledRequests(): string[] {
+  const unhandled = currentApi?.unhandled ?? []
+  currentApi = null
+  return unhandled
+}
+
+/**
+ * Renderiza o app numa rota. `routes` é o que a API real responderia nesse
+ * cenário (padrão: conta completa, `accountRoutes()`). Chamada sem resposta
+ * definida falha com 501 e fica em `api.unhandled`.
+ */
 export function renderApp(
   route: string | { pathname: string; state?: unknown } = '/',
   auth: AuthContextValue = SIGNED_IN,
-  db: MockDb = seed('completo')
+  routes: StubRoutes = accountRoutes()
 ) {
-  // Toda chamada HTTP da tela cai na API falsa, no formato do contrato.
-  axiosClient.defaults.adapter = createMockAdapter({ db })
+  const api = createApiStub(routes)
+  currentApi = api
+  axiosClient.defaults.adapter = api.adapter
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -47,7 +62,7 @@ export function renderApp(
       </ThemeProvider>
     </MemoryRouter>
   )
-  return { ...view, db, queryClient }
+  return { ...view, api, queryClient }
 }
 
 type Listener = (user: User) => void

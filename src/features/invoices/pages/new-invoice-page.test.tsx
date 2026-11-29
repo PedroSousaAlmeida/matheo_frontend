@@ -1,8 +1,42 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { seed } from '@/mocks/mock-db'
+import type { CreateInvoicePayload } from '@/features/invoices/types/invoices-types'
+import { apiError, reply, type StubRequest } from '@/tests/api-stub'
+import {
+  CUSTOMERS,
+  INVOICES,
+  accountRoutes,
+  makeCompany,
+  makeInvoice,
+} from '@/tests/fixtures'
 import { renderApp } from '@/tests/test-utils'
+
+/** POST /invoices aceito pela Receita: a API devolve a nota emitida. */
+const issued = ({ body }: StubRequest) => {
+  const input = body as CreateInvoicePayload & Record<string, unknown>
+  const customer = CUSTOMERS.find((c) => c.id === input.customerId)
+  return reply(
+    201,
+    makeInvoice({
+      dpsNumero: 23,
+      customerId: customer?.id ?? null,
+      tomadorDocumento: customer?.documento ?? String(input.tomadorDocumento),
+      tomadorNome: customer?.nome ?? String(input.tomadorNome),
+      descricao: input.descricao,
+      valor: input.valor.toFixed(2),
+      codigoTributacao: input.codigoTributacao,
+    })
+  )
+}
+
+const routes = (overrides = {}) =>
+  accountRoutes({
+    'POST /invoices': issued,
+    'GET /invoices/:id/pdf': new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+    'GET /invoices/:id/xml': new Blob(['<NFSe/>'], { type: 'application/xml' }),
+    ...overrides,
+  })
 
 async function fillService(descricao = 'Criação de logotipo') {
   await userEvent.type(screen.getByLabelText('Descrição'), descricao)
@@ -23,7 +57,7 @@ const emit = () =>
 
 describe('Emitir nota', () => {
   it('a prévia acompanha o que é digitado', async () => {
-    renderApp('/notas/nova')
+    renderApp('/notas/nova', undefined, routes())
     await fillNewCustomer()
     await fillService()
     const receipt = screen.getByRole('figure', { name: 'Prévia da nota' })
@@ -35,15 +69,21 @@ describe('Emitir nota', () => {
 
   it('emite para cliente novo, salva o cliente e oferece o PDF', async () => {
     const open = vi.spyOn(window, 'open')
-    const { db } = renderApp('/notas/nova')
-    const customers = db.customers.length
+    const { api } = renderApp('/notas/nova', undefined, routes())
     await fillNewCustomer()
     await fillService()
     await emit()
     expect(
       await screen.findByRole('heading', { name: 'Nota emitida' })
     ).toBeInTheDocument()
-    expect(db.customers).toHaveLength(customers + 1)
+    expect(api.requests('POST /invoices')[0]?.body).toEqual({
+      tomadorDocumento: '52998224725',
+      tomadorNome: 'Fulana de Tal',
+      saveCustomer: true,
+      descricao: 'Criação de logotipo',
+      valor: 1250.5,
+      codigoTributacao: '01.01.01',
+    })
     await userEvent.click(screen.getByRole('button', { name: 'Baixar PDF' }))
     expect(open).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Baixar XML' }))
@@ -54,7 +94,7 @@ describe('Emitir nota', () => {
   })
 
   it('emite para cliente salvo escolhido na busca', async () => {
-    renderApp('/notas/nova')
+    const { api } = renderApp('/notas/nova', undefined, routes())
     await userEvent.click(
       await screen.findByRole('radio', { name: 'Cliente salvo' })
     )
@@ -75,6 +115,9 @@ describe('Emitir nota', () => {
       await screen.findByRole('heading', { name: 'Nota emitida' })
     ).toBeInTheDocument()
     expect(screen.getAllByText('Padaria Pão Dourado').length).toBeGreaterThan(0)
+    expect(api.requests('POST /invoices')[0]?.body).toMatchObject({
+      customerId: CUSTOMERS.find((c) => c.nome === 'Padaria Pão Dourado')?.id,
+    })
   })
 
   it('valida antes de enviar', async () => {
@@ -93,9 +136,20 @@ describe('Emitir nota', () => {
   })
 
   it('mostra o motivo quando a Receita rejeita', async () => {
-    renderApp('/notas/nova')
+    renderApp(
+      '/notas/nova',
+      undefined,
+      routes({
+        'POST /invoices': apiError(422, 'NFS-e rejected by the national API', {
+          invoiceId: 'invoice-23',
+          code: 'E0310',
+          reason:
+            'E0310: código de tributação não permitido para o município do prestador.',
+        }),
+      })
+    )
     await fillNewCustomer()
-    await fillService('rejeitar este serviço')
+    await fillService()
     await emit()
     expect(
       await screen.findByText('A Receita recusou a nota')
@@ -104,9 +158,19 @@ describe('Emitir nota', () => {
   })
 
   it('sem certificado avisa antes e depois de tentar', async () => {
-    const db = seed('completo')
-    db.company!.hasCertificate = false
-    renderApp('/notas/nova', undefined, db)
+    renderApp(
+      '/notas/nova',
+      undefined,
+      routes({
+        'GET /companies/me': makeCompany({
+          hasCertificate: false,
+          certificateExpiry: null,
+        }),
+        'POST /invoices': apiError(422, 'Company has no certificate', {
+          code: 'CERTIFICATE_MISSING',
+        }),
+      })
+    )
     expect(
       await screen.findByText('Envie o certificado digital antes de emitir')
     ).toBeInTheDocument()
@@ -122,13 +186,8 @@ describe('Emitir nota', () => {
   })
 
   it('"emitir de novo" chega com os dados da nota rejeitada', async () => {
-    const db = seed('completo')
-    const rejected = db.invoices.find((i) => i.status === 'REJECTED')!
-    renderApp(
-      { pathname: '/notas/nova', state: { prefill: rejected } },
-      undefined,
-      db
-    )
+    const rejected = INVOICES.find((i) => i.status === 'REJECTED')!
+    renderApp({ pathname: '/notas/nova', state: { prefill: rejected } })
     expect(await screen.findByLabelText('Nome ou razão social')).toHaveValue(
       rejected.tomadorNome
     )
@@ -153,7 +212,7 @@ describe('Emitir nota', () => {
   })
 
   it('tomador com CNPJ alfanumérico: aviso informativo e emissão normal', async () => {
-    const { db } = renderApp('/notas/nova')
+    const { api } = renderApp('/notas/nova', undefined, routes())
     await userEvent.type(
       await screen.findByLabelText('CPF ou CNPJ'),
       '12abc34501de35'
@@ -169,7 +228,9 @@ describe('Emitir nota', () => {
     expect(
       await screen.findByRole('heading', { name: 'Nota emitida' })
     ).toBeInTheDocument()
-    expect(db.invoices[0]?.tomadorDocumento).toBe('12ABC34501DE35')
+    expect(api.requests('POST /invoices')[0]?.body).toMatchObject({
+      tomadorDocumento: '12ABC34501DE35',
+    })
   })
 
   it('CNPJ só com números não mostra o aviso do leiaute novo', async () => {
@@ -183,9 +244,19 @@ describe('Emitir nota', () => {
   })
 
   it('certificado vencido explica que precisa enviar um novo', async () => {
-    const db = seed('completo')
-    db.company!.certificateExpiry = '2020-01-01T00:00:00Z'
-    renderApp('/notas/nova', undefined, db)
+    renderApp(
+      '/notas/nova',
+      undefined,
+      routes({
+        'GET /companies/me': makeCompany({
+          certificateExpiry: '2020-01-01T00:00:00Z',
+        }),
+        'POST /invoices': apiError(422, 'Company certificate is expired', {
+          code: 'CERTIFICATE_EXPIRED',
+          expiredAt: '2020-01-01T00:00:00Z',
+        }),
+      })
+    )
     await fillNewCustomer()
     await fillService()
     await emit()

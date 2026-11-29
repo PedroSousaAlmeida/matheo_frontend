@@ -3,7 +3,6 @@ import { Link, NavLink } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useMyCompany } from '@/features/company'
 import { useInvoiceSummary } from '@/features/invoices'
-import { env } from '@/lib/env'
 import { cn } from '@/lib/utils/cn'
 import { formatDocument, plural } from '@/lib/utils/format'
 import { BrandMark } from './brand-mark'
@@ -147,11 +146,6 @@ export function AppSidebar() {
         </ul>
       </nav>
       <MeiMeter />
-      {env.useMocks && (
-        <p className="mx-3 mb-3 px-2 text-[11px] leading-snug text-muted-foreground">
-          Protótipo com dados de exemplo. Nada é enviado à Receita.
-        </p>
-      )}
       <div className="border-t border-dashed border-sidebar-border p-3">
         <UserMenu />
       </div>
