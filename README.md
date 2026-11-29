@@ -2,7 +2,7 @@
 
 Front-end do MATHEO, o emissor de NFS-e para MEI. Feito em React + Vite + TypeScript, seguindo os padrões de engenharia da SolutionsBI.
 
-Back-end: `M.A.T.H.E.O` (API NestJS em `/api/v0`). O contrato é o `docs/openapi.json` do back.
+Back-end: [`matheo_backend`](https://github.com/PedroSousaAlmeida/matheo_backend) (API NestJS em `/api/v0`). O contrato é o `docs/openapi.json` do back.
 
 ## Rodar local
 
