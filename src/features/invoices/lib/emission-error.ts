@@ -25,39 +25,54 @@ const message = (error: AxiosError): string => {
   return isApiErrorResponse(body) ? body.message : ''
 }
 
+/**
+ * 422 de certificado (ausente ou vencido) ou recusa do fisco, que valem para
+ * emitir, cancelar e baixar arquivos. Devolve null para outros erros.
+ */
+export function fiscalErrorView(
+  error: unknown,
+  action: 'a nota' | 'o cancelamento' = 'a nota'
+): EmissionErrorView | null {
+  if (!(error instanceof AxiosError) || error.response?.status !== 422)
+    return null
+  const code = detail(error, 'code') ?? ''
+  const reason = detail(error, 'reason')
+  if (code.startsWith('CERTIFICATE') || !reason) {
+    const expired =
+      code === 'CERTIFICATE_EXPIRED' || /expired/i.test(message(error))
+    return expired ?
+        {
+          tone: 'critical',
+          title: 'O certificado digital venceu',
+          body: 'Com o certificado vencido a Receita não aceita a nota. Envie o certificado A1 novo da empresa e tente de novo.',
+          link: { to: '/empresa', label: 'Enviar certificado novo' },
+        }
+      : {
+          tone: 'critical',
+          title: 'Falta enviar o certificado digital',
+          body: 'Sem ele a nota não pode ser assinada e enviada à Receita. Envie o certificado A1 da empresa e tente de novo.',
+          link: { to: '/empresa', label: 'Enviar certificado' },
+        }
+  }
+  return {
+    tone: 'critical',
+    title: `A Receita recusou ${action}`,
+    body: `${reason} Corrija os dados e tente de novo.`,
+  }
+}
+
 /** Traduz o erro do POST /invoices no aviso que a tela de emissão mostra. */
 export function emissionErrorView(error: unknown): EmissionErrorView {
   if (error instanceof AxiosError && error.response) {
     const { status } = error.response
-    const code = detail(error, 'code') ?? ''
-    const reason = detail(error, 'reason')
-    // 422 de certificado: hoje o back manda só a mensagem; o formato novo
-    // traz details.code. Rejeição do fisco é a única que traz `reason`.
-    const certificateProblem =
-      status === 422 && (code.startsWith('CERTIFICATE') || !reason)
-    if (certificateProblem) {
-      const expired =
-        code === 'CERTIFICATE_EXPIRED' || /expired/i.test(message(error))
-      return expired ?
+    const fiscal = fiscalErrorView(error)
+    if (fiscal)
+      return status === 422 && fiscal.title === 'A Receita recusou a nota' ?
           {
-            tone: 'critical',
-            title: 'O certificado digital venceu',
-            body: 'Com o certificado vencido a Receita não aceita a nota. Envie o certificado A1 novo da empresa e tente de novo.',
-            link: { to: '/empresa', label: 'Enviar certificado novo' },
+            ...fiscal,
+            body: fiscal.body.replace('tente de novo', 'emita de novo'),
           }
-        : {
-            tone: 'critical',
-            title: 'Falta enviar o certificado digital',
-            body: 'Sem ele a nota não pode ser assinada e enviada à Receita. Envie o certificado A1 da empresa e tente de novo.',
-            link: { to: '/empresa', label: 'Enviar certificado' },
-          }
-    }
-    if (status === 422)
-      return {
-        tone: 'critical',
-        title: 'A Receita recusou a nota',
-        body: `${reason} Corrija os dados e emita de novo.`,
-      }
+        : fiscal
     if (status === 402)
       return {
         tone: 'critical',

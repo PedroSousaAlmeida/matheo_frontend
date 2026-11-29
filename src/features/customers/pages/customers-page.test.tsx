@@ -278,4 +278,59 @@ describe('Clientes', () => {
     await waitFor(() => expect(rows()).toHaveLength(1))
     expect(rows()[0]).toHaveTextContent('Agência Kappa Digital')
   })
+
+  it('página além do fim volta para a última página, sem dizer que não há clientes', async () => {
+    renderApp('/clientes?pagina=9')
+    await waitFor(() => expect(rows()).toHaveLength(7))
+    expect(
+      screen.queryByRole('heading', { name: /ainda não cadastrou/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('trocar o CNPJ troca o nome que veio da consulta anterior', async () => {
+    const db = seed('completo')
+    db.customers = db.customers.filter((c) => c.documento !== '11444777000161')
+    renderApp('/clientes', undefined, db)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Novo cliente' })
+    )
+    const dialog = await screen.findByRole('dialog')
+    const doc = within(dialog).getByLabelText('CPF ou CNPJ')
+    const nome = within(dialog).getByLabelText('Nome ou razão social')
+    await userEvent.type(doc, '30184756000107')
+    await waitFor(() =>
+      expect(nome).toHaveValue('BRUNO ALVES REFORMAS 98765432100')
+    )
+    await userEvent.clear(doc)
+    await userEvent.type(doc, '11444777000161')
+    await waitFor(() => expect(nome).toHaveValue('PADARIA PAO DOURADO LTDA'))
+  })
+
+  it('com nome e e-mail já digitados, diz só que achou o CNPJ', async () => {
+    const db = seed('completo')
+    db.customers = db.customers.filter((c) => c.documento !== '11444777000161')
+    renderApp('/clientes', undefined, db)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Novo cliente' })
+    )
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(
+      within(dialog).getByLabelText('Nome ou razão social'),
+      'Padaria'
+    )
+    await userEvent.type(
+      within(dialog).getByLabelText(/E-mail/),
+      'eu@padaria.com'
+    )
+    await userEvent.type(
+      within(dialog).getByLabelText('CPF ou CNPJ'),
+      '11444777000161'
+    )
+    expect(
+      await within(dialog).findByText('CNPJ encontrado no cadastro público.')
+    ).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Nome ou razão social')).toHaveValue(
+      'Padaria'
+    )
+  })
 })

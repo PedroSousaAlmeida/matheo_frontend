@@ -16,6 +16,9 @@ import type {
  */
 export const UNAVAILABLE_CNPJ = '99999999000191'
 
+/** UF cuja lista de municípios simula a BrasilAPI fora do ar (503). */
+export const UNAVAILABLE_UF = 'RR'
+
 const MEI_ON = { optante: true, dataOpcao: '2021-03-10', dataExclusao: null }
 const MEI_OFF = { optante: false, dataOpcao: null, dataExclusao: null }
 

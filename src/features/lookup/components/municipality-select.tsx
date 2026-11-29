@@ -1,5 +1,7 @@
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Command,
   CommandEmpty,
@@ -28,12 +30,17 @@ export function MunicipalitySelect({
   id,
   value,
   onChange,
+  onBlur,
+  ref,
   'aria-invalid': invalid,
   'aria-describedby': describedBy,
 }: {
   id?: string
   value: string
   onChange: (codigo: string) => void
+  onBlur?: () => void
+  /** O formulário foca aqui quando o município está inválido. */
+  ref?: (element: HTMLElement | null) => void
   'aria-invalid'?: boolean
   'aria-describedby'?: string
 }) {
@@ -47,8 +54,39 @@ export function MunicipalitySelect({
     selected ? placeName(selected.nome)
     : !uf ? 'Cidade'
     : list.isPending ? 'Carregando…'
-    : list.isError ? 'Indisponível'
     : 'Escolha a cidade'
+
+  // Lista fora do ar (BrasilAPI): nunca bloqueia, vira código IBGE digitado.
+  if (uf && list.isError)
+    return (
+      <div className="space-y-2">
+        <Input
+          id={id}
+          ref={ref}
+          inputMode="numeric"
+          maxLength={7}
+          placeholder="Código IBGE, 7 números"
+          value={value}
+          onChange={(event) => onChange(event.target.value.replace(/\D/g, ''))}
+          onBlur={onBlur}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+        />
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          A lista de cidades está fora do ar. Digite o código IBGE do município
+          (São Paulo é 3550308).
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto p-0"
+            onClick={() => void list.refetch()}
+          >
+            Tentar de novo
+          </Button>
+        </p>
+      </div>
+    )
 
   // min-w-0: sem isso o texto do botão estica a coluna por cima da vizinha.
   return (
@@ -61,6 +99,7 @@ export function MunicipalitySelect({
         }}
       >
         <SelectTrigger
+          ref={uf ? undefined : ref}
           aria-label="Estado"
           aria-invalid={invalid && !uf}
           className="w-full"
@@ -85,12 +124,14 @@ export function MunicipalitySelect({
         <PopoverTrigger asChild>
           <button
             id={id}
+            ref={uf ? ref : undefined}
+            onBlur={onBlur}
             type="button"
             role="combobox"
             aria-expanded={open}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            disabled={!uf || list.isPending || list.isError}
+            disabled={!uf || list.isPending}
             className={cn(
               'flex h-10 w-full min-w-0 items-center justify-between gap-2 form-line px-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60',
               !selected && 'text-muted-foreground'

@@ -39,16 +39,36 @@ const fromState = (state: unknown, key: string): unknown =>
     (state as Record<string, unknown>)[key]
   : undefined
 
+/** O state do histórico sobrevive a recarregar: confere a forma antes de usar. */
+const isCustomer = (value: unknown): value is Customer =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Customer).id === 'string' &&
+  typeof (value as Customer).nome === 'string' &&
+  typeof (value as Customer).documento === 'string'
+
+const isInvoice = (value: unknown): value is Invoice =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Invoice).tomadorDocumento === 'string' &&
+  typeof (value as Invoice).descricao === 'string' &&
+  typeof (value as Invoice).valor === 'string'
+
+const customerFromState = (state: unknown): Customer | null => {
+  const value = fromState(state, 'customer')
+  return isCustomer(value) ? value : null
+}
+
 /**
  * Valores iniciais. "Emitir novamente" de uma nota rejeitada chega com a nota
  * (`prefill`); "Emitir nota" na tela de clientes chega com o cliente.
  */
 function initialValues(state: unknown): InvoiceFormValues {
-  const customer = fromState(state, 'customer') as Customer | undefined
+  const customer = customerFromState(state)
   if (customer)
     return { ...EMPTY_INVOICE_FORM, mode: 'saved', customerId: customer.id }
-  const invoice = fromState(state, 'prefill') as Invoice | undefined
-  if (!invoice) return EMPTY_INVOICE_FORM
+  const invoice = fromState(state, 'prefill')
+  if (!isInvoice(invoice)) return EMPTY_INVOICE_FORM
   return {
     ...EMPTY_INVOICE_FORM,
     tomadorDocumento: formatDocument(invoice.tomadorDocumento),
@@ -118,8 +138,8 @@ export default function NewInvoicePage() {
   const location = useLocation()
   const company = useMyCompany()
   const create = useCreateInvoice()
-  const [customer, setCustomer] = useState<Customer | null>(
-    () => (fromState(location.state, 'customer') as Customer | undefined) ?? null
+  const [customer, setCustomer] = useState<Customer | null>(() =>
+    customerFromState(location.state)
   )
   const [today] = useState(() => new Date().toISOString())
   const {
@@ -135,7 +155,7 @@ export default function NewInvoicePage() {
   })
   const watched = useWatch({ control })
   const form: InvoiceFormValues = { ...EMPTY_INVOICE_FORM, ...watched }
-  const lookup = useCustomerAutofill(
+  const autofill = useCustomerAutofill(
     form.mode === 'new' ? form.tomadorDocumento : '',
     { nome: form.tomadorNome, email: form.tomadorEmail },
     (field, value) =>
@@ -253,26 +273,26 @@ export default function NewInvoicePage() {
                 )}
               </div>
             : <div className="grid gap-5 sm:grid-cols-2">
-                <FormField
-                  id="tomadorDocumento"
-                  label="CPF ou CNPJ"
-                  error={errors.tomadorDocumento?.message}
-                >
-                  <Input
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={18}
-                    {...document}
-                    onChange={(event) => {
-                      event.target.value = formatDocument(event.target.value)
-                      void document.onChange(event)
-                    }}
-                  />
-                </FormField>
-                <div className="empty:hidden sm:order-last sm:col-span-2">
+                <div>
+                  <FormField
+                    id="tomadorDocumento"
+                    label="CPF ou CNPJ"
+                    error={errors.tomadorDocumento?.message}
+                  >
+                    <Input
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={18}
+                      {...document}
+                      onChange={(event) => {
+                        event.target.value = formatDocument(event.target.value)
+                        void document.onChange(event)
+                      }}
+                    />
+                  </FormField>
                   <CnpjLookupStatus
-                    lookup={lookup}
+                    {...autofill}
                     alerts="critical"
                   />
                 </div>

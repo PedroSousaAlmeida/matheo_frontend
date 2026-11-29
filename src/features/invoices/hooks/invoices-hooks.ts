@@ -4,10 +4,12 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useNavigate, type NavigateFunction } from 'react-router'
 import { toast } from 'sonner'
 import { customersKeys } from '@/features/customers'
 import { extractErrorMessage } from '@/lib/utils/extract-error-message'
 import { invoicesServices } from '../api/invoices-api'
+import { fiscalErrorView } from '../lib/emission-error'
 import type {
   CancelInvoicePayload,
   CreateInvoicePayload,
@@ -23,6 +25,21 @@ export const invoicesKeys = {
 }
 
 const ALERTS_KEY = ['alerts'] as const
+
+/** Toast de erro: certificado e recusa do fisco ganham título e atalho próprios. */
+function notifyError(
+  error: unknown,
+  title: string,
+  navigate: NavigateFunction,
+  action?: 'o cancelamento'
+) {
+  const fiscal = fiscalErrorView(error, action)
+  const link = fiscal?.link
+  toast.error(fiscal?.title ?? title, {
+    description: fiscal?.body ?? extractErrorMessage(error, 'Tente de novo.'),
+    action: link && { label: link.label, onClick: () => navigate(link.to) },
+  })
+}
 
 export const useInvoices = (params: InvoiceListParams) =>
   useQuery({
@@ -66,6 +83,7 @@ export function useCreateInvoice() {
 
 export function useCancelInvoice() {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   return useMutation({
     mutationFn: (payload: CancelInvoicePayload) =>
       invoicesServices.cancel(payload),
@@ -74,9 +92,7 @@ export function useCancelInvoice() {
       toast.success('Nota cancelada')
     },
     onError: (error) =>
-      toast.error('Não foi possível cancelar', {
-        description: extractErrorMessage(error, 'Tente de novo.'),
-      }),
+      notifyError(error, 'Não foi possível cancelar', navigate, 'o cancelamento'),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: invoicesKeys.lists() })
       void queryClient.invalidateQueries({ queryKey: invoicesKeys.summary() })
@@ -101,6 +117,7 @@ function saveAs(url: string, name: string) {
  * abrir, o PDF é baixado como arquivo.
  */
 export function useDownloadInvoice() {
+  const navigate = useNavigate()
   const mutation = useMutation({
     mutationFn: async ({
       id,
@@ -119,9 +136,7 @@ export function useDownloadInvoice() {
     },
     onError: (error, { tab }) => {
       tab?.close()
-      toast.error('Não foi possível abrir o arquivo', {
-        description: extractErrorMessage(error, 'Tente de novo.'),
-      })
+      notifyError(error, 'Não foi possível abrir o arquivo', navigate)
     },
   })
 

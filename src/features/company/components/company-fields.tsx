@@ -49,8 +49,10 @@ export function CompanyFields<TOutput extends FieldValues>({
             error={errors.codigoMunicipio?.message}
           >
             <MunicipalitySelect
+              ref={field.ref}
               value={field.value}
               onChange={field.onChange}
+              onBlur={field.onBlur}
             />
           </FormField>
         )}

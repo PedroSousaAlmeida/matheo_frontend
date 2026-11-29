@@ -12,16 +12,18 @@ import { useDeleteCustomer } from '../hooks/customers-hooks'
 import type { Customer } from '../types/customers-types'
 
 export function DeleteCustomerDialog({
+  open,
   customer,
   onOpenChange,
 }: {
+  open: boolean
   customer: Customer | null
   onOpenChange: (open: boolean) => void
 }) {
   const remove = useDeleteCustomer()
   return (
     <Dialog
-      open={customer !== null}
+      open={open}
       onOpenChange={onOpenChange}
     >
       <DialogContent>

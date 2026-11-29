@@ -71,8 +71,11 @@ function CustomerForm({
   // Na edição só consulta se o documento mudou.
   const lookupDoc =
     customer && normalizeDocument(typedDoc) === customer.documento ? '' : typedDoc
-  const lookup = useCustomerAutofill(lookupDoc, { nome, email }, (field, value) =>
-    setValue(field, value, { shouldValidate: true, shouldDirty: true })
+  const autofill = useCustomerAutofill(
+    lookupDoc,
+    { nome, email },
+    (field, value) =>
+      setValue(field, value, { shouldValidate: true, shouldDirty: true })
   )
 
   const onError = (error: unknown) => {
@@ -98,26 +101,26 @@ function CustomerForm({
       className="space-y-5"
     >
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormField
-          id="customer-documento"
-          label="CPF ou CNPJ"
-          error={errors.documento?.message}
-        >
-          <Input
-            autoCapitalize="characters"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={18}
-            {...documento}
-            onChange={(event) => {
-              event.target.value = formatDocument(event.target.value)
-              void documento.onChange(event)
-            }}
-          />
-        </FormField>
-        <div className="empty:hidden sm:order-last sm:col-span-2">
+        <div>
+          <FormField
+            id="customer-documento"
+            label="CPF ou CNPJ"
+            error={errors.documento?.message}
+          >
+            <Input
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={18}
+              {...documento}
+              onChange={(event) => {
+                event.target.value = formatDocument(event.target.value)
+                void documento.onChange(event)
+              }}
+            />
+          </FormField>
           <CnpjLookupStatus
-            lookup={lookup}
+            {...autofill}
             alerts="critical"
           />
         </div>
@@ -211,14 +214,13 @@ export function CustomerFormDialog({
             : 'Depois é só escolher o cliente na hora de emitir a nota.'}
           </DialogDescription>
         </DialogHeader>
-        {/* key: formulário novo a cada abertura, com os valores certos. */}
-        {open && (
-          <CustomerForm
-            key={customer?.id ?? 'novo'}
-            customer={customer}
-            onDone={() => onOpenChange(false)}
-          />
-        )}
+        {/* O conteúdo desmonta ao fechar, então cada abertura começa um
+            formulário novo; manter montado evita o corpo sumir na animação. */}
+        <CustomerForm
+          key={customer?.id ?? 'novo'}
+          customer={customer}
+          onDone={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   )

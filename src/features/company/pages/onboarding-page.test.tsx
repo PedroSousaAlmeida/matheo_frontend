@@ -223,4 +223,39 @@ describe('Onboarding', () => {
     await screen.findByRole('heading', { name: 'Certificado digital' })
     expect(db.company?.cnpj).toBe('12ABC34501DE35')
   })
+
+  it('lista de cidades fora do ar vira código IBGE digitado, sem bloquear', async () => {
+    const { db } = renderApp('/comecar', undefined, seed('novo'))
+    await userEvent.type(await screen.findByLabelText('CNPJ'), '52337715000138')
+    await userEvent.type(screen.getByLabelText('Razão social'), 'Minha MEI')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Estado' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'RR' }))
+    expect(
+      await screen.findByText(/lista de cidades está fora do ar/)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Tentar de novo' })
+    ).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Município'), '1400100')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Salvar e continuar' })
+    )
+    await screen.findByRole('heading', { name: 'Certificado digital' })
+    expect(db.company?.codigoMunicipio).toBe('1400100')
+  })
+
+  it('sem cidade escolhida, o foco vai para o estado', async () => {
+    renderApp('/comecar', undefined, seed('novo'))
+    await userEvent.type(await screen.findByLabelText('CNPJ'), '52337715000138')
+    await userEvent.type(screen.getByLabelText('Razão social'), 'Minha MEI')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Salvar e continuar' })
+    )
+    expect(
+      await screen.findByText('Escolha o estado e a cidade.')
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveFocus()
+    )
+  })
 })

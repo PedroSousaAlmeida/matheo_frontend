@@ -1,6 +1,6 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
 import { describe, expect, it } from 'vitest'
-import { emissionErrorView } from './emission-error'
+import { emissionErrorView, fiscalErrorView } from './emission-error'
 
 const fail = (status: number, details?: unknown) => {
   const config = { headers: new AxiosHeaders() }
@@ -79,5 +79,16 @@ describe('emissionErrorView', () => {
     const view = emissionErrorView(new Error('quebrou'))
     expect(view.title).toBe('Não foi possível emitir a nota')
     expect(view.body).toBe('quebrou')
+  })
+
+  it('a recusa do cancelamento usa o mesmo motivo do fisco', () => {
+    const view = fiscalErrorView(
+      fail(422, { code: 'E0420', reason: 'Prazo de cancelamento expirado.' }),
+      'o cancelamento'
+    )
+    expect(view?.title).toBe('A Receita recusou o cancelamento')
+    expect(view?.body).toMatch(/^Prazo de cancelamento expirado\./)
+    expect(fiscalErrorView(fail(500))).toBeNull()
+    expect(fiscalErrorView(new Error('x'))).toBeNull()
   })
 })

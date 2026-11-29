@@ -196,4 +196,15 @@ describe('Emitir nota', () => {
       screen.getByRole('link', { name: 'Enviar certificado novo' })
     ).toHaveAttribute('href', '/empresa')
   })
+
+  it('state do histórico com formato estranho é ignorado', async () => {
+    renderApp({
+      pathname: '/notas/nova',
+      state: { customer: { foo: 1 }, prefill: 'x' },
+    })
+    expect(
+      await screen.findByRole('radio', { name: 'Novo cliente' })
+    ).toBeChecked()
+    expect(screen.getByLabelText('Descrição')).toHaveValue('')
+  })
 })

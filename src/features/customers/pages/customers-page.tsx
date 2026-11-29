@@ -8,7 +8,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { LoadError } from '@/components/_shared/load-error'
 import { PageHeader } from '@/components/_shared/page-header'
@@ -39,8 +39,12 @@ import type { Customer } from '../types/customers-types'
 
 const PAGE_SIZE = 10
 
-/** Formulário aberto: cadastro (`customer: null`) ou edição. */
-type FormState = { open: false } | { open: true; customer: Customer | null }
+/**
+ * Diálogo de cadastro (`customer: null`) ou edição. Ao fechar, o cliente fica
+ * guardado até a animação de saída terminar, para o título não piscar.
+ */
+type DialogState = { open: boolean; customer: Customer | null }
+const CLOSED: DialogState = { open: false, customer: null }
 
 export default function CustomersPage() {
   const navigate = useNavigate()
@@ -48,8 +52,8 @@ export default function CustomersPage() {
   const page = Math.max(1, Number(params.get('pagina') ?? 1) || 1)
   const [search, setSearch] = useState(params.get('busca') ?? '')
   const debounced = useDebouncedValue(normalizeSearch(search), 300)
-  const [form, setForm] = useState<FormState>({ open: false })
-  const [deleting, setDeleting] = useState<Customer | null>(null)
+  const [form, setForm] = useState<DialogState>(CLOSED)
+  const [deleting, setDeleting] = useState<DialogState>(CLOSED)
 
   const customers = useCustomersPage({
     search: debounced || undefined,
@@ -68,6 +72,15 @@ export default function CustomersPage() {
 
   const result = customers.data
   const totalPages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1
+  // Página além do fim (excluiu o último da página, ou link antigo): volta
+  // para a última página que existe, em vez de mostrar lista vazia.
+  const pastTheEnd = Boolean(result && result.total > 0 && page > totalPages)
+  useEffect(() => {
+    if (!pastTheEnd) return
+    const next = new URLSearchParams(params)
+    next.set('pagina', String(totalPages))
+    setParams(next, { replace: true })
+  }, [pastTheEnd, totalPages, params, setParams])
   const first = result && result.total ? (page - 1) * PAGE_SIZE + 1 : 0
   const last = result ? Math.min(page * PAGE_SIZE, result.total) : 0
   const emitFor = (customer: Customer) =>
@@ -115,7 +128,7 @@ export default function CustomersPage() {
             />
           ))}
         </div>
-      : result && result.data.length === 0 ?
+      : result && result.total === 0 ?
         <div className="paper border-dashed px-6 py-14 text-center shadow-none">
           <h2 className="text-xl font-semibold">
             {debounced ?
@@ -190,7 +203,7 @@ export default function CustomersPage() {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             variant="destructive"
-                            onSelect={() => setDeleting(customer)}
+                            onSelect={() => setDeleting({ open: true, customer })}
                           >
                             <Trash2 /> Excluir
                           </DropdownMenuItem>
@@ -233,12 +246,13 @@ export default function CustomersPage() {
 
       <CustomerFormDialog
         open={form.open}
-        customer={form.open ? form.customer : null}
-        onOpenChange={(open) => !open && setForm({ open: false })}
+        customer={form.customer}
+        onOpenChange={(open) => setForm((state) => ({ ...state, open }))}
       />
       <DeleteCustomerDialog
-        customer={deleting}
-        onOpenChange={(open) => !open && setDeleting(null)}
+        open={deleting.open}
+        customer={deleting.customer}
+        onOpenChange={(open) => setDeleting((state) => ({ ...state, open }))}
       />
     </div>
   )
