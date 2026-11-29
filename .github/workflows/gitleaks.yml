@@ -1,7 +1,7 @@
 name: Gitleaks
 
 # Varredura de segredos em todo push e PR das branches longas.
-# Template: ci-templates/gitleaks.yml.
+# Template: ci-templates/gitleaks.yml (cópia local em _gitleaks.yml enquanto o repo está fora da org).
 on:
   push:
     branches: [dev, qas, main]
@@ -14,4 +14,4 @@ permissions:
 jobs:
   gitleaks:
     name: Gitleaks
-    uses: TeamDevSolutionsBI/ci-templates/.github/workflows/gitleaks.yml@v1
+    uses: ./.github/workflows/_gitleaks.yml
