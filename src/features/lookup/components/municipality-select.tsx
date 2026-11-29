@@ -45,13 +45,14 @@ export function MunicipalitySelect({
 
   const label =
     selected ? placeName(selected.nome)
-    : !uf ? 'Escolha o estado primeiro'
-    : list.isPending ? 'Carregando cidades…'
-    : list.isError ? 'Não deu para carregar as cidades'
+    : !uf ? 'Cidade'
+    : list.isPending ? 'Carregando…'
+    : list.isError ? 'Indisponível'
     : 'Escolha a cidade'
 
+  // min-w-0: sem isso o texto do botão estica a coluna por cima da vizinha.
   return (
-    <div className="grid grid-cols-[5.5rem_1fr] gap-2">
+    <div className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
       <Select
         value={uf ?? ''}
         onValueChange={(next) => {
@@ -91,7 +92,7 @@ export function MunicipalitySelect({
             aria-describedby={describedBy}
             disabled={!uf || list.isPending || list.isError}
             className={cn(
-              'flex h-10 w-full items-center justify-between gap-2 form-line px-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60',
+              'flex h-10 w-full min-w-0 items-center justify-between gap-2 form-line px-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60',
               !selected && 'text-muted-foreground'
             )}
           >

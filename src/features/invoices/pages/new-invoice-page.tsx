@@ -270,7 +270,7 @@ export default function NewInvoicePage() {
                     }}
                   />
                 </FormField>
-                <div className="sm:order-last sm:col-span-2">
+                <div className="empty:hidden sm:order-last sm:col-span-2">
                   <CnpjLookupStatus
                     lookup={lookup}
                     alerts="critical"

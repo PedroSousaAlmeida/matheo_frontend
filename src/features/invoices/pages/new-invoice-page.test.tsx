@@ -114,7 +114,7 @@ describe('Emitir nota', () => {
     await fillService()
     await emit()
     expect(
-      await screen.findByText('Falta um certificado digital válido')
+      await screen.findByText('Falta enviar o certificado digital')
     ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Enviar certificado' })
@@ -180,5 +180,20 @@ describe('Emitir nota', () => {
     )
     await screen.findByText(/Preenchemos com o cadastro público/)
     expect(screen.queryByText(/novo leiaute nacional/)).not.toBeInTheDocument()
+  })
+
+  it('certificado vencido explica que precisa enviar um novo', async () => {
+    const db = seed('completo')
+    db.company!.certificateExpiry = '2020-01-01T00:00:00Z'
+    renderApp('/notas/nova', undefined, db)
+    await fillNewCustomer()
+    await fillService()
+    await emit()
+    expect(
+      await screen.findByText('O certificado digital venceu')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Enviar certificado novo' })
+    ).toHaveAttribute('href', '/empresa')
   })
 })

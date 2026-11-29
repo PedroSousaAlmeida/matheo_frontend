@@ -106,7 +106,7 @@ function CompanyStep() {
             }}
           />
         </FormField>
-        <div className="-mt-2 sm:col-span-2">
+        <div className="-mt-2 empty:hidden sm:col-span-2">
           <CnpjLookupStatus lookup={lookup} />
         </div>
         <CompanyFields

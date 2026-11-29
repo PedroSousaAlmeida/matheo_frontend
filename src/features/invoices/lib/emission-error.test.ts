@@ -16,7 +16,7 @@ const fail = (status: number, details?: unknown) => {
 describe('emissionErrorView', () => {
   it('certificado ausente leva para a tela Empresa', () => {
     const view = emissionErrorView(fail(422, { code: 'CERTIFICATE_MISSING' }))
-    expect(view.title).toMatch(/certificado/)
+    expect(view.title).toBe('Falta enviar o certificado digital')
     expect(view.link?.to).toBe('/empresa')
   })
 
@@ -28,10 +28,43 @@ describe('emissionErrorView', () => {
     expect(view.body).toMatch(/^Código inválido\./)
   })
 
-  it('rejeição sem motivo avisa que não foi informado', () => {
-    expect(emissionErrorView(fail(422, ['x'])).body).toMatch(
-      /Motivo não informado/
+  it('422 sem motivo (formato atual do back) é certificado ausente', () => {
+    const config = { headers: new AxiosHeaders() }
+    const error = new AxiosError('x', 'ERR', config, {}, {
+      status: 422,
+      statusText: '',
+      headers: {},
+      config,
+      data: {
+        statusCode: 422,
+        message: 'Company has no certificate',
+        requestId: 'r',
+      },
+    } as AxiosResponse)
+    const view = emissionErrorView(error)
+    expect(view.title).toBe('Falta enviar o certificado digital')
+    expect(view.link?.to).toBe('/empresa')
+  })
+
+  it('certificado vencido, pela mensagem atual ou pelo código novo', () => {
+    const config = { headers: new AxiosHeaders() }
+    const expiredByMessage = new AxiosError('x', 'ERR', config, {}, {
+      status: 422,
+      statusText: '',
+      headers: {},
+      config,
+      data: {
+        statusCode: 422,
+        message: 'Company certificate is expired',
+        requestId: 'r',
+      },
+    } as AxiosResponse)
+    expect(emissionErrorView(expiredByMessage).title).toBe(
+      'O certificado digital venceu'
     )
+    expect(
+      emissionErrorView(fail(422, { code: 'CERTIFICATE_EXPIRED' })).title
+    ).toBe('O certificado digital venceu')
   })
 
   it('trial vencido, fisco fora e emissão concorrente têm mensagem própria', () => {

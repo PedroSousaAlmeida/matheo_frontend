@@ -250,8 +250,13 @@ export function createMockAdapter({
       /^\/invoices$/,
       ({ body }) => {
         const company = requireActivePlan()
-        if (!company.hasCertificate)
-          fail(422, 'Company has no certificate', { code: 'CERTIFICATE_MISSING' })
+        // Mesmo formato do back hoje: 422 só com a mensagem, sem details.
+        if (!company.hasCertificate) fail(422, 'Company has no certificate')
+        if (
+          company.certificateExpiry &&
+          new Date(company.certificateExpiry).getTime() < now()
+        )
+          fail(422, 'Company certificate is expired')
         const input = asRecord(body) as Partial<CreateInvoicePayload> &
           Record<string, unknown>
         const customer =

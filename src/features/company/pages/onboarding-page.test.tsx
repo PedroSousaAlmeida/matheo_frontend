@@ -192,9 +192,7 @@ describe('Onboarding', () => {
     expect(
       await screen.findByText(/Não identificamos o município/)
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('Município')).toHaveTextContent(
-      'Escolha o estado primeiro'
-    )
+    expect(screen.getByLabelText('Município')).toHaveTextContent('Cidade')
   })
 
   it('consulta fora do ar libera o preenchimento à mão', async () => {

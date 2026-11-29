@@ -31,7 +31,7 @@ export function FormField({
     : hint ? `${id}-hint`
     : undefined
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <div className={cn('min-w-0 space-y-1.5', className)}>
       <Label htmlFor={id}>
         {label}
         {optional && (
