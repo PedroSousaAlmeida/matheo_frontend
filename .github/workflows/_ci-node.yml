@@ -1,0 +1,180 @@
+# Cópia local de TeamDevSolutionsBI/ci-templates/.github/workflows/ci-node.yml@v1.
+# Existe porque o ci-templates é privado e só libera repositórios da org, e
+# este repositório está na conta pessoal. Ao transferir para a org, apagar
+# este arquivo e voltar o caller para o @v1.
+name: CI (Node)
+
+# Reusable: lint, formatação, typecheck, testes e build de projeto Node.
+# Comando vazio = etapa pulada. Jobs extras do projeto (testes de integração,
+# build de imagem etc.) ficam no ci.yml do próprio projeto, ao lado deste.
+on:
+  workflow_call:
+    inputs:
+      node-version: { type: string, default: '22' }
+      node-version-file:
+        {
+          type: string,
+          default: '',
+          description: 'Ex.: .nvmrc. Quando preenchido, vale no lugar de node-version',
+        }
+      setup-command:
+        {
+          type: string,
+          default: '',
+          description: 'Roda depois do npm ci em todo job (ex.: npm run prisma:generate)',
+        }
+      audit-level:
+        {
+          type: string,
+          default: 'high',
+          description: 'npm audit --audit-level; vazio pula o job',
+        }
+      working-directory: { type: string, default: '.' }
+      lint-command: { type: string, default: 'npm run lint' }
+      format-command: { type: string, default: 'npx prettier --check .' }
+      typecheck-command: { type: string, default: 'npx tsc --noEmit' }
+      test-command: { type: string, default: 'npm test' }
+      build-command: { type: string, default: 'npm run build' }
+      version-file: { type: string, default: 'package.json' }
+
+permissions:
+  contents: read
+
+jobs:
+  # Vulnerabilidade alta/crítica nas dependências bloqueia o merge. Lê só o
+  # lockfile: não precisa de npm ci.
+  audit:
+    if: inputs.audit-level != ''
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: '${{ inputs.working-directory }}' } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ inputs.node-version-file == '' && inputs.node-version || '' }}
+          node-version-file: ${{ inputs.node-version-file != '' && format('{0}/{1}', inputs.working-directory, inputs.node-version-file) || '' }}
+      - name: npm audit
+        env: { LEVEL: '${{ inputs.audit-level }}' }
+        run: npm audit --audit-level="$LEVEL"
+
+  lint:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: '${{ inputs.working-directory }}' } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ inputs.node-version-file == '' && inputs.node-version || '' }}
+          node-version-file: ${{ inputs.node-version-file != '' && format('{0}/{1}', inputs.working-directory, inputs.node-version-file) || '' }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+      - run: npm ci
+      - name: Preparação
+        if: inputs.setup-command != ''
+        env: { CMD: '${{ inputs.setup-command }}' }
+        run: eval "$CMD"
+      - name: Lint
+        if: inputs.lint-command != ''
+        env: { CMD: '${{ inputs.lint-command }}' }
+        run: eval "$CMD"
+      - name: Formatação
+        if: inputs.format-command != ''
+        env: { CMD: '${{ inputs.format-command }}' }
+        run: eval "$CMD"
+
+  typecheck:
+    if: inputs.typecheck-command != ''
+    needs: lint
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: '${{ inputs.working-directory }}' } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ inputs.node-version-file == '' && inputs.node-version || '' }}
+          node-version-file: ${{ inputs.node-version-file != '' && format('{0}/{1}', inputs.working-directory, inputs.node-version-file) || '' }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+      - run: npm ci
+      - name: Preparação
+        if: inputs.setup-command != ''
+        env: { CMD: '${{ inputs.setup-command }}' }
+        run: eval "$CMD"
+      - name: Typecheck
+        env: { CMD: '${{ inputs.typecheck-command }}' }
+        run: eval "$CMD"
+
+  test:
+    if: inputs.test-command != ''
+    needs: lint
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: '${{ inputs.working-directory }}' } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ inputs.node-version-file == '' && inputs.node-version || '' }}
+          node-version-file: ${{ inputs.node-version-file != '' && format('{0}/{1}', inputs.working-directory, inputs.node-version-file) || '' }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+      - run: npm ci
+      - name: Preparação
+        if: inputs.setup-command != ''
+        env: { CMD: '${{ inputs.setup-command }}' }
+        run: eval "$CMD"
+      - name: Testes
+        env: { CMD: '${{ inputs.test-command }}' }
+        run: eval "$CMD"
+
+  build:
+    if: ${{ !failure() && !cancelled() && inputs.build-command != '' }}
+    needs: [typecheck, test]
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: '${{ inputs.working-directory }}' } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ inputs.node-version-file == '' && inputs.node-version || '' }}
+          node-version-file: ${{ inputs.node-version-file != '' && format('{0}/{1}', inputs.working-directory, inputs.node-version-file) || '' }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+      - run: npm ci
+      - name: Preparação
+        if: inputs.setup-command != ''
+        env: { CMD: '${{ inputs.setup-command }}' }
+        run: eval "$CMD"
+      - name: Build
+        env: { CMD: '${{ inputs.build-command }}' }
+        run: eval "$CMD"
+
+  version-check:
+    name: Versão
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0, fetch-tags: true }
+      # PR para qas/main (ou de hotfix/*) com versão já lançada falharia no
+      # release: bloqueia aqui. Para dev só avisa (o bump é feito no PR dev → qas).
+      - name: Versão já lançada?
+        env:
+          VERSION_FILE: ${{ inputs.working-directory }}/${{ inputs.version-file }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          # No template isto vem do version.sh do ci-templates.
+          tag="v$(node -p "require('./$VERSION_FILE').version")"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            # Back-merge main → qas sem código novo: o HEAD do pull_request é o
+            # merge commit, então a árvore é exatamente o resultado do merge.
+            if [ "$GITHUB_HEAD_REF" = main ] && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "$tag^{tree}")" ]; then
+              echo "Back-merge de main sem código novo ($tag). OK."; exit 0
+            fi
+            if [ "$BASE" = qas ] || [ "$BASE" = main ] || [[ "$GITHUB_HEAD_REF" == hotfix/* ]]; then
+              echo "::error::$tag já foi lançada. Faça o bump do $VERSION_FILE (npm version patch|minor|major --no-git-tag-version)."
+              exit 1
+            fi
+            echo "::warning::$tag já foi lançada. Lembre do bump antes do PR dev → qas."
+          else
+            echo "$tag ainda não lançada. OK."
+          fi
