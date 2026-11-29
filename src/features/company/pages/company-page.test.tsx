@@ -1,12 +1,37 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { seed } from '@/mocks/mock-db'
+import type { Company } from '@/features/company/types/company-types'
+import type { StubRequest } from '@/tests/api-stub'
+import { accountRoutes, daysFromNow, makeCompany } from '@/tests/fixtures'
 import { pickMunicipality, renderApp } from '@/tests/test-utils'
+
+/**
+ * Empresa que responde ao PATCH com os dados novos, como a API real, e
+ * devolve esses dados no GET seguinte.
+ */
+function editableCompany(initial: Company = makeCompany()) {
+  let company = initial
+  return accountRoutes({
+    'GET /companies/me': () => company,
+    'PATCH /companies/me': ({ body }: StubRequest) => {
+      company = { ...company, ...(body as Partial<Company>) }
+      return company
+    },
+    'PUT /companies/me/certificate': () => {
+      company = {
+        ...company,
+        hasCertificate: true,
+        certificateExpiry: daysFromNow(340),
+      }
+      return company
+    },
+  })
+}
 
 describe('Empresa', () => {
   it('mostra os dados e salva alterações (o CNPJ não muda)', async () => {
-    const { db } = renderApp('/empresa')
+    const { api } = renderApp('/empresa', undefined, editableCompany())
     const name = await screen.findByLabelText('Razão social')
     const data = screen.getByRole('region', { name: 'Dados da empresa' })
     expect(within(data).getByText('45.723.174/0001-10')).toBeInTheDocument()
@@ -16,17 +41,22 @@ describe('Empresa', () => {
     await userEvent.type(name, 'Ana Lima Estúdio')
     await userEvent.click(save)
     expect(await screen.findByText('Dados da empresa salvos')).toBeInTheDocument()
-    expect(db.company?.razaoSocial).toBe('Ana Lima Estúdio')
-    expect(db.company?.cnpj).toBe('45723174000110')
+    const [patch] = api.requests('PATCH /companies/me')
+    expect(patch?.body).toMatchObject({ razaoSocial: 'Ana Lima Estúdio' })
+    expect(patch?.body).not.toHaveProperty('cnpj')
   })
 
   it('esvaziar um campo opcional limpa o valor no back', async () => {
-    const { db } = renderApp('/empresa')
+    const { api } = renderApp('/empresa', undefined, editableCompany())
     await userEvent.clear(await screen.findByLabelText(/E-mail da empresa/))
     await userEvent.click(
       screen.getByRole('button', { name: 'Salvar alterações' })
     )
-    await waitFor(() => expect(db.company?.email).toBeNull())
+    await waitFor(() =>
+      expect(api.requests('PATCH /companies/me')[0]?.body).toMatchObject({
+        email: null,
+      })
+    )
     expect(screen.getByLabelText(/E-mail da empresa/)).toHaveValue('')
   })
 
@@ -44,9 +74,16 @@ describe('Empresa', () => {
   })
 
   it('sem certificado já mostra o envio; vencido avisa a data', async () => {
-    const missing = seed('completo')
-    missing.company!.hasCertificate = false
-    const { unmount } = renderApp('/empresa', undefined, missing)
+    const { unmount } = renderApp(
+      '/empresa',
+      undefined,
+      accountRoutes({
+        'GET /companies/me': makeCompany({
+          hasCertificate: false,
+          certificateExpiry: null,
+        }),
+      })
+    )
     expect(
       await screen.findByText('Nenhum certificado enviado')
     ).toBeInTheDocument()
@@ -55,15 +92,20 @@ describe('Empresa', () => {
     ).toBeInTheDocument()
     unmount()
 
-    const expired = seed('completo')
-    expired.company!.certificateExpiry = '2020-01-10T12:00:00Z'
-    renderApp('/empresa', undefined, expired)
+    renderApp(
+      '/empresa',
+      undefined,
+      accountRoutes({
+        'GET /companies/me': makeCompany({
+          certificateExpiry: '2020-01-10T12:00:00Z',
+        }),
+      })
+    )
     expect(await screen.findByText('Vencido em 10/01/2020')).toBeInTheDocument()
   })
 
   it('troca o certificado com sucesso', async () => {
-    const db = seed('completo')
-    renderApp('/empresa', undefined, db)
+    const { api } = renderApp('/empresa', undefined, editableCompany())
     await userEvent.click(
       await screen.findByRole('button', { name: 'Trocar certificado' })
     )
@@ -79,10 +121,13 @@ describe('Empresa', () => {
       await screen.findByRole('button', { name: 'Trocar certificado' })
     ).toBeInTheDocument()
     expect(screen.queryByText(/faltam/)).not.toBeInTheDocument()
+    const [upload] = api.requests('PUT /companies/me/certificate')
+    expect(upload?.body).toBeInstanceOf(FormData)
+    expect((upload?.body as FormData).get('password')).toBe('nova')
   })
 
   it('troca o município pelo seletor de estado e cidade', async () => {
-    const { db } = renderApp('/empresa')
+    const { api } = renderApp('/empresa', undefined, editableCompany())
     await waitFor(() =>
       expect(screen.getByLabelText('Município')).toHaveTextContent('São Paulo')
     )
@@ -90,6 +135,10 @@ describe('Empresa', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Salvar alterações' })
     )
-    await waitFor(() => expect(db.company?.codigoMunicipio).toBe('3303302'))
+    await waitFor(() =>
+      expect(api.requests('PATCH /companies/me')[0]?.body).toMatchObject({
+        codigoMunicipio: '3303302',
+      })
+    )
   })
 })

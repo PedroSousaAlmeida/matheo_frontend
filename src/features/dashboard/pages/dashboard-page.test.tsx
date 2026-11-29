@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { seed } from '@/mocks/mock-db'
+import { apiError } from '@/tests/api-stub'
+import { ALERTS, accountRoutes, makeSummary, page } from '@/tests/fixtures'
 import { renderApp } from '@/tests/test-utils'
 
 describe('Painel', () => {
@@ -19,9 +20,22 @@ describe('Painel', () => {
   })
 
   it('avisos podem ser dispensados, menos os críticos', async () => {
-    const db = seed('completo')
-    db.company!.trialEndsAt = '2020-01-01T00:00:00Z'
-    renderApp('/', undefined, db)
+    renderApp(
+      '/',
+      undefined,
+      accountRoutes({
+        'GET /alerts': {
+          alerts: [
+            {
+              code: 'TRIAL_EXPIRED',
+              severity: 'critical',
+              message: 'Seu período de teste terminou.',
+            },
+            ...ALERTS,
+          ],
+        },
+      })
+    )
     const panel = await screen.findByRole('region', { name: 'Avisos' })
     expect(within(panel).getByRole('alert')).toHaveTextContent('teste terminou')
     const before = within(panel).getAllByRole('button', {
@@ -35,18 +49,25 @@ describe('Painel', () => {
   })
 
   it('avisa quando o teto já foi ultrapassado', async () => {
-    const db = seed('completo')
-    db.invoices.forEach((invoice) => (invoice.valor = '20000.00'))
-    renderApp('/', undefined, db)
+    renderApp(
+      '/',
+      undefined,
+      accountRoutes({
+        'GET /invoices/summary': makeSummary({
+          year: { count: 22, total: '440000.00', start: '2026-01-01T03:00:00Z' },
+          annualUsagePct: 543.2,
+        }),
+      })
+    )
     expect(await screen.findByText(/Você já passou do teto/)).toBeInTheDocument()
   })
 
   it('falha da API mostra o erro com opção de tentar de novo', async () => {
-    // A empresa já está em cache; o resumo e as notas falham (404) depois.
-    const { db } = renderApp('/notas')
+    // A empresa já está em cache; o resumo e as notas falham depois.
+    const { api } = renderApp('/notas')
     await screen.findByRole('searchbox', { name: 'Buscar notas' })
-    const company = db.company
-    db.company = null
+    const down = apiError(500, 'Internal server error')
+    api.set({ 'GET /invoices/summary': down, 'GET /invoices': down })
     const nav = screen.getByRole('navigation', { name: 'Principal' })
     await userEvent.click(within(nav).getByRole('link', { name: 'Início' }))
     expect(
@@ -55,7 +76,7 @@ describe('Painel', () => {
     expect(
       screen.getByText('Não foi possível carregar as últimas notas')
     ).toBeInTheDocument()
-    db.company = company
+    api.set(accountRoutes())
     const [retry] = screen.getAllByRole('button', { name: /Tentar de novo/ })
     await userEvent.click(retry!)
     expect(
@@ -64,9 +85,19 @@ describe('Painel', () => {
   })
 
   it('sem notas, convida a emitir a primeira', async () => {
-    const db = seed('completo')
-    db.invoices = []
-    renderApp('/', undefined, db)
+    renderApp(
+      '/',
+      undefined,
+      accountRoutes({
+        'GET /invoices': page([]),
+        'GET /invoices/summary': makeSummary({
+          month: { count: 0, total: '0.00', start: '2026-11-01T03:00:00Z' },
+          year: { count: 0, total: '0.00', start: '2026-01-01T03:00:00Z' },
+          byStatus: { PENDING: 0, ISSUED: 0, REJECTED: 0, CANCELLED: 0 },
+          annualUsagePct: 0,
+        }),
+      })
+    )
     expect(await screen.findByText(/Nenhuma nota ainda/)).toBeInTheDocument()
   })
 })

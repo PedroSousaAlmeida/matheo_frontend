@@ -1,8 +1,34 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { seed } from '@/mocks/mock-db'
+import type { Customer } from '@/features/customers/types/customers-types'
+import { apiError, reply, type StubRequest } from '@/tests/api-stub'
+import { CUSTOMERS, accountRoutes, makeCustomer, page } from '@/tests/fixtures'
 import { renderApp } from '@/tests/test-utils'
+
+/** GET /customers respondendo à busca e à página pedidas, como a API real. */
+const listing = (customers: Customer[]) => (req: StubRequest) => {
+  const search = req.query.search?.toLowerCase()
+  const found = customers.filter(
+    (c) =>
+      !search ||
+      c.nome.toLowerCase().includes(search) ||
+      c.documento.toLowerCase().startsWith(search)
+  )
+  return page(found, {
+    page: Number(req.query.page ?? 1),
+    limit: Number(req.query.limit ?? 20),
+  })
+}
+
+const routes = (customers: Customer[] = CUSTOMERS, overrides = {}) =>
+  accountRoutes({ 'GET /customers': listing(customers), ...overrides })
+
+const TRIAL_EXPIRED = apiError(402, 'Trial expired', {
+  trialEndsAt: '2020-01-01T00:00:00Z',
+})
+
+const withoutPadaria = CUSTOMERS.filter((c) => c.documento !== '11444777000161')
 
 const rows = () => screen.getAllByRole('row').slice(1)
 
@@ -14,7 +40,7 @@ async function openActions(name: string) {
 
 describe('Clientes', () => {
   it('lista os clientes em ordem de nome', async () => {
-    renderApp('/clientes')
+    renderApp('/clientes', undefined, routes())
     await waitFor(() => expect(rows()).toHaveLength(7))
     expect(rows()[0]).toHaveTextContent('Agência Kappa Digital')
     expect(rows()[0]).toHaveTextContent('7K.3MP.9Q2/000A-09')
@@ -22,13 +48,14 @@ describe('Clientes', () => {
   })
 
   it('busca por nome e por CNPJ com máscara', async () => {
-    renderApp('/clientes')
+    const { api } = renderApp('/clientes', undefined, routes())
     const search = await screen.findByRole('searchbox', {
       name: 'Buscar clientes',
     })
     await userEvent.type(search, '11.444.777')
     await waitFor(() => expect(rows()).toHaveLength(1))
     expect(rows()[0]).toHaveTextContent('Padaria Pão Dourado')
+    expect(api.requests('GET /customers').at(-1)?.query.search).toBe('11444777')
     await userEvent.clear(search)
     await userEvent.type(search, 'ninguém')
     expect(
@@ -37,7 +64,23 @@ describe('Clientes', () => {
   })
 
   it('cadastra um cliente novo', async () => {
-    const { db } = renderApp('/clientes')
+    const bia = makeCustomer({
+      id: 'customer-8',
+      documento: '15350946056',
+      nome: 'Bia Costa',
+      email: null,
+      telefone: '11987654321',
+    })
+    const { api } = renderApp(
+      '/clientes',
+      undefined,
+      routes(CUSTOMERS, {
+        'POST /customers': () => {
+          api.set({ 'GET /customers': listing([...CUSTOMERS, bia]) })
+          return reply(201, bia)
+        },
+      })
+    )
     await userEvent.click(
       await screen.findByRole('button', { name: 'Novo cliente' })
     )
@@ -57,16 +100,22 @@ describe('Clientes', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     )
-    expect(db.customers.find((c) => c.nome === 'Bia Costa')).toMatchObject({
+    expect(api.requests('POST /customers')[0]?.body).toEqual({
       documento: '15350946056',
+      nome: 'Bia Costa',
       telefone: '11987654321',
-      email: null,
     })
     await waitFor(() => expect(rows()).toHaveLength(8))
   })
 
   it('documento já cadastrado aparece no campo', async () => {
-    renderApp('/clientes')
+    renderApp(
+      '/clientes',
+      undefined,
+      routes(CUSTOMERS, {
+        'POST /customers': apiError(409, 'Customer document already registered'),
+      })
+    )
     await userEvent.click(
       await screen.findByRole('button', { name: 'Novo cliente' })
     )
@@ -88,7 +137,7 @@ describe('Clientes', () => {
   })
 
   it('valida antes de enviar', async () => {
-    renderApp('/clientes')
+    renderApp('/clientes', undefined, routes())
     await userEvent.click(
       await screen.findByRole('button', { name: 'Novo cliente' })
     )
@@ -107,7 +156,16 @@ describe('Clientes', () => {
   })
 
   it('edita e limpa o e-mail', async () => {
-    const { db } = renderApp('/clientes')
+    const { api } = renderApp(
+      '/clientes',
+      undefined,
+      routes(CUSTOMERS, {
+        'PATCH /customers/:id': ({ params, body }: StubRequest) => ({
+          ...CUSTOMERS.find((c) => c.id === params.id),
+          ...(body as Partial<Customer>),
+        }),
+      })
+    )
     await openActions('Padaria Pão Dourado')
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }))
     const dialog = await screen.findByRole('dialog', { name: 'Editar cliente' })
@@ -118,16 +176,29 @@ describe('Clientes', () => {
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Salvar alterações' })
     )
+    const padaria = CUSTOMERS.find((c) => c.nome === 'Padaria Pão Dourado')
     await waitFor(() =>
-      expect(
-        db.customers.find((c) => c.nome === 'Padaria Pão Dourado')?.email
-      ).toBeNull()
+      expect(api.requests('PATCH /customers/:id')[0]).toMatchObject({
+        params: { id: padaria?.id },
+        body: { email: null },
+      })
     )
   })
 
-  it('exclui depois de confirmar, sem apagar as notas', async () => {
-    const { db } = renderApp('/clientes')
-    const invoices = db.invoices.length
+  it('exclui depois de confirmar', async () => {
+    const oficina = CUSTOMERS.find((c) => c.nome === 'Oficina do Zé Ltda')!
+    const { api } = renderApp(
+      '/clientes',
+      undefined,
+      routes(CUSTOMERS, {
+        'DELETE /customers/:id': () => {
+          api.set({
+            'GET /customers': listing(CUSTOMERS.filter((c) => c !== oficina)),
+          })
+          return reply(204)
+        },
+      })
+    )
     await openActions('Oficina do Zé Ltda')
     await userEvent.click(
       await screen.findByRole('menuitem', { name: 'Excluir' })
@@ -139,13 +210,15 @@ describe('Clientes', () => {
       within(dialog).getByRole('button', { name: 'Excluir cliente' })
     )
     await waitFor(() => expect(rows()).toHaveLength(6))
-    expect(db.invoices).toHaveLength(invoices)
+    expect(api.requests('DELETE /customers/:id')[0]?.params.id).toBe(oficina.id)
   })
 
   it('teste vencido avisa ao tentar excluir', async () => {
-    const db = seed('completo')
-    db.company!.trialEndsAt = '2020-01-01T00:00:00Z'
-    renderApp('/clientes', undefined, db)
+    renderApp(
+      '/clientes',
+      undefined,
+      routes(CUSTOMERS, { 'DELETE /customers/:id': TRIAL_EXPIRED })
+    )
     await openActions('Oficina do Zé Ltda')
     await userEvent.click(
       await screen.findByRole('menuitem', { name: 'Excluir' })
@@ -159,9 +232,11 @@ describe('Clientes', () => {
   })
 
   it('teste vencido avisa ao tentar cadastrar', async () => {
-    const db = seed('completo')
-    db.company!.trialEndsAt = '2020-01-01T00:00:00Z'
-    renderApp('/clientes', undefined, db)
+    renderApp(
+      '/clientes',
+      undefined,
+      routes(CUSTOMERS, { 'POST /customers': TRIAL_EXPIRED })
+    )
     await userEvent.click(
       await screen.findByRole('button', { name: 'Novo cliente' })
     )
@@ -183,7 +258,7 @@ describe('Clientes', () => {
   })
 
   it('"Emitir nota" abre a emissão com o cliente escolhido', async () => {
-    renderApp('/clientes')
+    renderApp('/clientes', undefined, routes())
     await openActions('Clínica Bem Viver')
     await userEvent.click(
       await screen.findByRole('menuitem', { name: 'Emitir nota' })
@@ -196,19 +271,16 @@ describe('Clientes', () => {
   })
 
   it('sem clientes convida a cadastrar o primeiro', async () => {
-    const db = seed('completo')
-    db.customers = []
-    renderApp('/clientes', undefined, db)
+    renderApp('/clientes', undefined, routes([]))
     expect(
       await screen.findByRole('button', { name: 'Cadastrar primeiro cliente' })
     ).toBeInTheDocument()
   })
 
   it('falha ao carregar mostra o erro', async () => {
-    const db = seed('completo')
-    const { db: live } = renderApp('/empresa', undefined, db)
+    const { api } = renderApp('/empresa', undefined, routes())
     await screen.findByLabelText('Razão social')
-    live.company = null
+    api.set({ 'GET /customers': apiError(500, 'Internal server error') })
     const nav = screen.getByRole('navigation', { name: 'Principal' })
     await userEvent.click(within(nav).getByRole('link', { name: 'Clientes' }))
     expect(
@@ -217,7 +289,7 @@ describe('Clientes', () => {
   })
 
   it('CNPJ do cliente preenche nome e avisa se está baixado', async () => {
-    renderApp('/clientes')
+    renderApp('/clientes', undefined, routes())
     await userEvent.click(
       await screen.findByRole('button', { name: 'Novo cliente' })
     )
@@ -235,9 +307,7 @@ describe('Clientes', () => {
   })
 
   it('aviso que não é grave (não é MEI) não aparece no cadastro de cliente', async () => {
-    const db = seed('completo')
-    db.customers = db.customers.filter((c) => c.documento !== '11444777000161')
-    renderApp('/clientes', undefined, db)
+    renderApp('/clientes', undefined, routes(withoutPadaria))
     await userEvent.click(
       await screen.findByRole('button', { name: 'Novo cliente' })
     )
@@ -257,7 +327,7 @@ describe('Clientes', () => {
   })
 
   it('na edição, o nome cadastrado não é trocado pela consulta', async () => {
-    renderApp('/clientes')
+    renderApp('/clientes', undefined, routes())
     await openActions('Padaria Pão Dourado')
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }))
     const dialog = await screen.findByRole('dialog', { name: 'Editar cliente' })
@@ -270,17 +340,18 @@ describe('Clientes', () => {
   })
 
   it('busca cliente pelo começo do CNPJ com letras, sem diferenciar maiúsculas', async () => {
-    renderApp('/clientes')
+    const { api } = renderApp('/clientes', undefined, routes())
     await userEvent.type(
       await screen.findByRole('searchbox', { name: 'Buscar clientes' }),
       '7k.3mp'
     )
     await waitFor(() => expect(rows()).toHaveLength(1))
     expect(rows()[0]).toHaveTextContent('Agência Kappa Digital')
+    expect(api.requests('GET /customers').at(-1)?.query.search).toBe('7K3MP')
   })
 
   it('página além do fim volta para a última página, sem dizer que não há clientes', async () => {
-    renderApp('/clientes?pagina=9')
+    renderApp('/clientes?pagina=9', undefined, routes())
     await waitFor(() => expect(rows()).toHaveLength(7))
     expect(
       screen.queryByRole('heading', { name: /ainda não cadastrou/ })
@@ -288,9 +359,7 @@ describe('Clientes', () => {
   })
 
   it('trocar o CNPJ troca o nome que veio da consulta anterior', async () => {
-    const db = seed('completo')
-    db.customers = db.customers.filter((c) => c.documento !== '11444777000161')
-    renderApp('/clientes', undefined, db)
+    renderApp('/clientes', undefined, routes(withoutPadaria))
     await userEvent.click(
       await screen.findByRole('button', { name: 'Novo cliente' })
     )
@@ -307,9 +376,7 @@ describe('Clientes', () => {
   })
 
   it('com nome e e-mail já digitados, diz só que achou o CNPJ', async () => {
-    const db = seed('completo')
-    db.customers = db.customers.filter((c) => c.documento !== '11444777000161')
-    renderApp('/clientes', undefined, db)
+    renderApp('/clientes', undefined, routes(withoutPadaria))
     await userEvent.click(
       await screen.findByRole('button', { name: 'Novo cliente' })
     )

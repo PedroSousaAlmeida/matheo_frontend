@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { seed } from '@/mocks/mock-db'
+import { accountRoutes, makeCompany, makeSummary } from '@/tests/fixtures'
 import { renderApp } from '@/tests/test-utils'
 
 const sidebar = async () =>
@@ -25,10 +25,16 @@ describe('Barra lateral', () => {
   })
 
   it('plano ativo, teste terminado e sem notas pendentes', async () => {
-    const active = seed('completo')
-    active.company!.plan = 'ACTIVE'
-    active.invoices = []
-    const { unmount } = renderApp('/clientes', undefined, active)
+    const { unmount } = renderApp(
+      '/clientes',
+      undefined,
+      accountRoutes({
+        'GET /companies/me': makeCompany({ plan: 'ACTIVE' }),
+        'GET /invoices/summary': makeSummary({
+          byStatus: { PENDING: 0, ISSUED: 0, REJECTED: 0, CANCELLED: 0 },
+        }),
+      })
+    )
     const aside = await sidebar()
     expect(await within(aside).findByText('Plano ativo')).toBeInTheDocument()
     expect(
@@ -36,9 +42,13 @@ describe('Barra lateral', () => {
     ).not.toBeInTheDocument()
     unmount()
 
-    const expired = seed('completo')
-    expired.company!.trialEndsAt = '2020-01-01T00:00:00Z'
-    renderApp('/clientes', undefined, expired)
+    renderApp(
+      '/clientes',
+      undefined,
+      accountRoutes({
+        'GET /companies/me': makeCompany({ trialEndsAt: '2020-01-01T00:00:00Z' }),
+      })
+    )
     expect(
       await within(await sidebar()).findByText('Teste grátis terminou')
     ).toBeInTheDocument()

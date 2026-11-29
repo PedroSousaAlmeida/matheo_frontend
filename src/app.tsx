@@ -4,27 +4,13 @@ import { BrowserRouter } from 'react-router'
 import { AppErrorBoundary } from '@/components/_shared/app-error-boundary'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AuthContext, AuthProvider, type AuthContextValue } from '@/features/auth'
-import type { ReactNode } from 'react'
+import { AuthProvider } from '@/features/auth'
 import { createQueryClient } from '@/lib/query-client'
 import { AppRoutes } from './app-routes'
 
 const queryClient = createQueryClient()
 
-/** `auth` fixo só no modo protótipo (src/mocks); senão, Keycloak. */
-function Session({
-  auth,
-  children,
-}: {
-  auth?: AuthContextValue
-  children: ReactNode
-}) {
-  if (auth)
-    return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>
-  return <AuthProvider>{children}</AuthProvider>
-}
-
-export function App({ auth }: { auth?: AuthContextValue }) {
+export function App() {
   return (
     <ThemeProvider
       attribute="class"
@@ -34,13 +20,13 @@ export function App({ auth }: { auth?: AuthContextValue }) {
     >
       <BrowserRouter>
         <QueryClientProvider client={queryClient}>
-          <Session auth={auth}>
+          <AuthProvider>
             <TooltipProvider>
               <AppErrorBoundary>
                 <AppRoutes />
               </AppErrorBoundary>
             </TooltipProvider>
-          </Session>
+          </AuthProvider>
         </QueryClientProvider>
         <Toaster />
       </BrowserRouter>

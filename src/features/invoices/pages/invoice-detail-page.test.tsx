@@ -1,17 +1,33 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { seed } from '@/mocks/mock-db'
+import { apiError } from '@/tests/api-stub'
+import { INVOICES, accountRoutes } from '@/tests/fixtures'
 import { renderApp } from '@/tests/test-utils'
 
-const db = seed('completo')
-const byStatus = (status: string) => db.invoices.find((i) => i.status === status)!
+const byStatus = (status: string) => INVOICES.find((i) => i.status === status)!
+
+/** O que a API devolve no PDF e no XML de uma nota emitida. */
+const FILES = {
+  'GET /invoices/:id/pdf': new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
+  'GET /invoices/:id/xml': new Blob(['<NFSe/>'], { type: 'application/xml' }),
+}
 
 describe('Detalhe da nota', () => {
   it('nota emitida pode ser cancelada com motivo', async () => {
-    const fresh = seed('completo')
-    const issued = fresh.invoices.find((i) => i.status === 'ISSUED')!
-    renderApp(`/notas/${issued.id}`, undefined, fresh)
+    const issued = byStatus('ISSUED')
+    const { api } = renderApp(
+      `/notas/${issued.id}`,
+      undefined,
+      accountRoutes({
+        'POST /invoices/:id/cancel': ({ body }: { body: unknown }) => ({
+          ...issued,
+          status: 'CANCELLED',
+          cancelledAt: new Date().toISOString(),
+          cancelReason: (body as { motivo: string }).motivo,
+        }),
+      })
+    )
     expect(
       await screen.findByRole('heading', { name: `Nota nº ${issued.numeroNfse}` })
     ).toBeInTheDocument()
@@ -34,7 +50,11 @@ describe('Detalhe da nota', () => {
       dialog.querySelector('button[type=submit]') as HTMLButtonElement
     )
     expect(await screen.findByText(/^Cancelada em/)).toBeInTheDocument()
-    expect(issued.status).toBe('CANCELLED')
+    expect(api.requests('POST /invoices/:id/cancel')).toHaveLength(1)
+    expect(api.requests('POST /invoices/:id/cancel')[0]).toMatchObject({
+      params: { id: issued.id },
+      body: { motivo: 'curto demais, o cliente desistiu do serviço' },
+    })
   })
 
   it('PDF abre numa aba aberta já no clique; XML é baixado', async () => {
@@ -45,7 +65,7 @@ describe('Detalhe da nota', () => {
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {})
-    renderApp(`/notas/${byStatus('ISSUED').id}`, undefined, db)
+    renderApp(`/notas/${byStatus('ISSUED').id}`, undefined, accountRoutes(FILES))
     await userEvent.click(
       await screen.findByRole('button', { name: 'Baixar PDF' })
     )
@@ -61,7 +81,7 @@ describe('Detalhe da nota', () => {
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {})
-    renderApp(`/notas/${byStatus('ISSUED').id}`, undefined, db)
+    renderApp(`/notas/${byStatus('ISSUED').id}`, undefined, accountRoutes(FILES))
     await userEvent.click(
       await screen.findByRole('button', { name: 'Baixar PDF' })
     )
@@ -71,11 +91,14 @@ describe('Detalhe da nota', () => {
   it('falha no download fecha a aba e avisa', async () => {
     const tab = { opener: {}, location: { href: '' }, close: vi.fn() }
     vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
-    const fresh = seed('completo')
-    const issued = fresh.invoices.find((i) => i.status === 'ISSUED')!
-    renderApp(`/notas/${issued.id}`, undefined, fresh)
+    renderApp(
+      `/notas/${byStatus('ISSUED').id}`,
+      undefined,
+      accountRoutes({
+        'GET /invoices/:id/pdf': apiError(404, 'Invoice was not issued'),
+      })
+    )
     await screen.findByRole('button', { name: 'Baixar PDF' })
-    issued.numeroNfse = null
     await userEvent.click(screen.getByRole('button', { name: 'Baixar PDF' }))
     expect(
       await screen.findByText('Não foi possível abrir o arquivo')
@@ -85,7 +108,7 @@ describe('Detalhe da nota', () => {
 
   it('nota rejeitada mostra o motivo e permite corrigir', async () => {
     const rejected = byStatus('REJECTED')
-    renderApp(`/notas/${rejected.id}`, undefined, db)
+    renderApp(`/notas/${rejected.id}`)
     expect(
       await screen.findByText('A Receita recusou esta nota')
     ).toBeInTheDocument()
@@ -101,14 +124,18 @@ describe('Detalhe da nota', () => {
   })
 
   it('nota aguardando explica que não deve ser emitida de novo', async () => {
-    renderApp(`/notas/${byStatus('PENDING').id}`, undefined, db)
+    renderApp(`/notas/${byStatus('PENDING').id}`)
     expect(
       await screen.findByText('Aguardando a Receita confirmar')
     ).toBeInTheDocument()
   })
 
   it('nota inexistente oferece voltar para a lista', async () => {
-    renderApp('/notas/nao-existe', undefined, db)
+    renderApp(
+      '/notas/nao-existe',
+      undefined,
+      accountRoutes({ 'GET /invoices/:id': apiError(404, 'Invoice not found') })
+    )
     expect(
       await screen.findByRole('heading', { name: 'Nota não encontrada' })
     ).toBeInTheDocument()

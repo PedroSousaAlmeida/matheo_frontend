@@ -1,10 +1,22 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { seed } from '@/mocks/mock-db'
+import type { StubRequest } from '@/tests/api-stub'
+import { apiError } from '@/tests/api-stub'
+import { INVOICES, accountRoutes, page } from '@/tests/fixtures'
 import { renderApp } from '@/tests/test-utils'
 
 const rows = () => screen.getAllByRole('row').slice(1)
+
+/** Lista de notas que responde ao filtro pedido (o que a API real faria). */
+const listing =
+  (pick: (req: StubRequest) => typeof INVOICES) => (req: StubRequest) =>
+    page(pick(req), {
+      page: Number(req.query.page ?? 1),
+      limit: Number(req.query.limit ?? 20),
+    })
+const routesWith = (pick: (req: StubRequest) => typeof INVOICES) =>
+  accountRoutes({ 'GET /invoices': listing(pick) })
 
 describe('Lista de notas', () => {
   it('lista 10 por página e navega entre páginas', async () => {
@@ -17,7 +29,15 @@ describe('Lista de notas', () => {
   })
 
   it('busca pelo nome do cliente', async () => {
-    renderApp('/notas')
+    const { api } = renderApp(
+      '/notas',
+      undefined,
+      routesWith(({ query }) =>
+        query.search ?
+          INVOICES.filter((i) => i.tomadorNome.includes(query.search!))
+        : INVOICES
+      )
+    )
     await waitFor(() => expect(rows()).toHaveLength(10))
     await userEvent.type(
       screen.getByRole('searchbox', { name: 'Buscar notas' }),
@@ -26,10 +46,19 @@ describe('Lista de notas', () => {
     await waitFor(() =>
       rows().forEach((row) => expect(row).toHaveTextContent('Clínica Bem Viver'))
     )
+    expect(api.requests('GET /invoices').at(-1)?.query.search).toBe('Clínica')
   })
 
   it('busca pelo CPF digitado com máscara', async () => {
-    renderApp('/notas')
+    const { api } = renderApp(
+      '/notas',
+      undefined,
+      routesWith(({ query }) =>
+        query.search ?
+          INVOICES.filter((i) => i.tomadorDocumento.startsWith(query.search!))
+        : INVOICES
+      )
+    )
     await waitFor(() => expect(rows()).toHaveLength(10))
     await userEvent.type(
       screen.getByRole('searchbox', { name: 'Buscar notas' }),
@@ -38,13 +67,14 @@ describe('Lista de notas', () => {
     await waitFor(() =>
       rows().forEach((row) => expect(row).toHaveTextContent('529.982.247-25'))
     )
+    // A máscara sai antes de ir para a API.
+    expect(api.requests('GET /invoices').at(-1)?.query.search).toBe('529982')
   })
 
   it('falha ao carregar mostra o erro, não uma lista vazia', async () => {
-    const db = seed('completo')
-    const { db: live } = renderApp('/empresa', undefined, db)
+    const { api } = renderApp('/empresa')
     await screen.findByLabelText('Razão social')
-    live.company = null
+    api.set({ 'GET /invoices': apiError(500, 'Internal server error') })
     const nav = screen.getByRole('navigation', { name: 'Principal' })
     await userEvent.click(within(nav).getByRole('link', { name: 'Notas' }))
     expect(
@@ -54,14 +84,29 @@ describe('Lista de notas', () => {
   })
 
   it('filtra pela situação vinda da URL', async () => {
-    renderApp('/notas?status=REJECTED')
+    const { api } = renderApp(
+      '/notas?status=REJECTED',
+      undefined,
+      routesWith(({ query }) =>
+        INVOICES.filter((i) => !query.status || i.status === query.status)
+      )
+    )
+    await waitFor(() =>
+      expect(api.requests('GET /invoices')[0]?.query.status).toBe('REJECTED')
+    )
     await waitFor(() =>
       rows().forEach((row) => expect(row).toHaveTextContent('Rejeitada'))
     )
   })
 
   it('filtra pelo período escolhido', async () => {
-    renderApp('/notas')
+    const { api } = renderApp(
+      '/notas',
+      undefined,
+      routesWith(({ query }) =>
+        INVOICES.filter((i) => !query.from || i.createdAt >= query.from)
+      )
+    )
     await waitFor(() => expect(rows()).toHaveLength(10))
     await userEvent.click(
       screen.getByRole('combobox', { name: 'Filtrar por período' })
@@ -70,10 +115,17 @@ describe('Lista de notas', () => {
     await waitFor(() =>
       expect(screen.getByText(/de \d+$/)).not.toHaveTextContent('de 22')
     )
+    expect(api.requests('GET /invoices').at(-1)?.query.from).toBeDefined()
   })
 
   it('filtra pela situação escolhida no seletor', async () => {
-    renderApp('/notas')
+    renderApp(
+      '/notas',
+      undefined,
+      routesWith(({ query }) =>
+        INVOICES.filter((i) => !query.status || i.status === query.status)
+      )
+    )
     await waitFor(() => expect(rows()).toHaveLength(10))
     await userEvent.click(
       screen.getByRole('combobox', { name: 'Filtrar por situação' })
@@ -87,7 +139,11 @@ describe('Lista de notas', () => {
   })
 
   it('sem resultados oferece limpar os filtros', async () => {
-    renderApp('/notas?busca=ninguem-com-esse-nome')
+    renderApp(
+      '/notas?busca=ninguem-com-esse-nome',
+      undefined,
+      routesWith(({ query }) => (query.search ? [] : INVOICES))
+    )
     expect(
       await screen.findByRole('heading', {
         name: 'Nenhuma nota com esses filtros',
@@ -98,9 +154,7 @@ describe('Lista de notas', () => {
   })
 
   it('sem nenhuma nota convida a emitir a primeira', async () => {
-    const db = seed('completo')
-    db.invoices = []
-    renderApp('/notas', undefined, db)
+    renderApp('/notas', undefined, accountRoutes({ 'GET /invoices': page([]) }))
     expect(
       await screen.findByRole('link', { name: 'Emitir primeira nota' })
     ).toHaveAttribute('href', '/notas/nova')

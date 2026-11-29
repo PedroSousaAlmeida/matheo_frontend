@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterEach, expect, vi } from 'vitest'
+import { takeUnhandledRequests } from './test-utils'
 
 afterEach(() => {
+  // Tela que chamou uma rota sem resposta no teste: o teste está incompleto.
+  expect(takeUnhandledRequests(), 'chamadas sem resposta no teste').toEqual([])
   cleanup()
   vi.restoreAllMocks()
   localStorage.clear()
