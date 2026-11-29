@@ -16,6 +16,12 @@ import type {
 import { isValidCnpj, isValidCpf } from '@/schemas/document-schemas'
 import type { ApiErrorResponse } from '@/types/api-response-types'
 import { buildInvoice, computeAlerts, uuid, type MockDb } from './mock-db'
+import {
+  CNPJ_REGISTRY,
+  MUNICIPALITIES,
+  UNAVAILABLE_CNPJ,
+  UNAVAILABLE_UF,
+} from './mock-lookup'
 
 /**
  * API falsa do MATHEO, no formato do contrato do back (docs/openapi.json).
@@ -99,6 +105,20 @@ export function createMockAdapter({
   const findInvoice = (id = '') => {
     requireCompany()
     return db.invoices.find((i) => i.id === id) ?? fail(404, 'Invoice not found')
+  }
+
+  const findCustomer = (id = '') => {
+    requireCompany()
+    return (
+      db.customers.find((c) => c.id === id) ?? fail(404, 'Customer not found')
+    )
+  }
+
+  const checkDocument = (documento: string, field: string) => {
+    const valid =
+      documento.length === 11 ? isValidCpf(documento) : isValidCnpj(documento)
+    if (!valid)
+      fail(400, 'Validation failed', [`${field} must be a valid CPF or CNPJ`])
   }
 
   const totals = (from: number) => {
@@ -223,7 +243,7 @@ export function createMockAdapter({
             (i) =>
               !search ||
               i.tomadorNome.toLowerCase().includes(search) ||
-              i.tomadorDocumento.startsWith(search) ||
+              i.tomadorDocumento.toLowerCase().startsWith(search) ||
               i.numeroNfse === search
           )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -235,8 +255,13 @@ export function createMockAdapter({
       /^\/invoices$/,
       ({ body }) => {
         const company = requireActivePlan()
-        if (!company.hasCertificate)
-          fail(422, 'Company has no certificate', { code: 'CERTIFICATE_MISSING' })
+        // Mesmo formato do back hoje: 422 só com a mensagem, sem details.
+        if (!company.hasCertificate) fail(422, 'Company has no certificate')
+        if (
+          company.certificateExpiry &&
+          new Date(company.certificateExpiry).getTime() < now()
+        )
+          fail(422, 'Company certificate is expired')
         const input = asRecord(body) as Partial<CreateInvoicePayload> &
           Record<string, unknown>
         const customer =
@@ -244,7 +269,7 @@ export function createMockAdapter({
             (db.customers.find((c) => c.id === input.customerId) ??
             fail(404, 'Customer not found'))
           : undefined
-        const documento = String(input.tomadorDocumento ?? '')
+        const documento = String(input.tomadorDocumento ?? '').toUpperCase()
         if (!customer) {
           const valid =
             documento.length === 11 ?
@@ -349,6 +374,73 @@ export function createMockAdapter({
       },
     ],
     [
+      'POST',
+      /^\/customers$/,
+      ({ body }) => {
+        requireActivePlan()
+        const input = asRecord(body)
+        const documento = String(input.documento ?? '').toUpperCase()
+        checkDocument(documento, 'documento')
+        if (db.customers.some((c) => c.documento === documento))
+          fail(409, 'Customer document already registered')
+        const at = new Date(now()).toISOString()
+        const customer = {
+          id: uuid(),
+          documento,
+          nome: String(input.nome ?? ''),
+          email: typeof input.email === 'string' ? input.email : null,
+          telefone: typeof input.telefone === 'string' ? input.telefone : null,
+          createdAt: at,
+          updatedAt: at,
+        }
+        db.customers.push(customer)
+        return { status: 201, data: customer }
+      },
+    ],
+    [
+      'PATCH',
+      /^\/customers\/(?<id>[^/]+)$/,
+      ({ params, body }) => {
+        requireActivePlan()
+        const customer = findCustomer(params.id)
+        const input = asRecord(body)
+        if (input.documento === null || input.nome === null)
+          fail(400, 'Validation failed', ['documento and nome cannot be null'])
+        if (typeof input.documento === 'string') {
+          checkDocument(input.documento, 'documento')
+          if (
+            db.customers.some(
+              (c) => c.documento === input.documento && c.id !== customer.id
+            )
+          )
+            fail(409, 'Customer document already registered')
+          customer.documento = input.documento
+        }
+        if (typeof input.nome === 'string') customer.nome = input.nome
+        // null limpa; ausente não muda (mesmo contrato do back).
+        if ('email' in input)
+          customer.email = typeof input.email === 'string' ? input.email : null
+        if ('telefone' in input)
+          customer.telefone =
+            typeof input.telefone === 'string' ? input.telefone : null
+        customer.updatedAt = new Date(now()).toISOString()
+        return { status: 200, data: customer }
+      },
+    ],
+    [
+      'DELETE',
+      /^\/customers\/(?<id>[^/]+)$/,
+      ({ params }) => {
+        requireActivePlan()
+        const customer = findCustomer(params.id)
+        db.customers = db.customers.filter((c) => c.id !== customer.id)
+        db.invoices.forEach((i) => {
+          if (i.customerId === customer.id) i.customerId = null
+        })
+        return { status: 204 }
+      },
+    ],
+    [
       'GET',
       /^\/customers$/,
       ({ query }) => {
@@ -359,10 +451,34 @@ export function createMockAdapter({
             (c) =>
               !search ||
               c.nome.toLowerCase().includes(search) ||
-              c.documento.startsWith(search)
+              c.documento.toLowerCase().startsWith(search)
           )
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
         return { status: 200, data: paginate(items, query) }
+      },
+    ],
+    // Consultas públicas: funcionam sem empresa e com teste vencido.
+    [
+      'GET',
+      /^\/lookup\/cnpj$/,
+      ({ query }) => {
+        // v0.8.0: aceita máscara, letras e minúsculas.
+        const cnpj = (query.cnpj ?? '').toUpperCase().replace(/[\s./-]/g, '')
+        if (!isValidCnpj(cnpj))
+          fail(400, 'Validation failed', ['cnpj must be a valid CNPJ'])
+        if (cnpj === UNAVAILABLE_CNPJ) fail(503, 'BrasilAPI unavailable')
+        const found = CNPJ_REGISTRY[cnpj] ?? fail(404, 'CNPJ not found')
+        return { status: 200, data: found }
+      },
+    ],
+    [
+      'GET',
+      /^\/lookup\/municipios$/,
+      ({ query }) => {
+        const uf = (query.uf ?? '').toUpperCase()
+        if (uf === UNAVAILABLE_UF) fail(503, 'BrasilAPI unavailable')
+        const municipios = MUNICIPALITIES[uf] ?? fail(400, 'Invalid UF')
+        return { status: 200, data: { uf, municipios } }
       },
     ],
     [

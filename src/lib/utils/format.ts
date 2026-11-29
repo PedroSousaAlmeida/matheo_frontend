@@ -20,19 +20,31 @@ export function formatCurrency(value: string | number) {
 export const formatDate = (iso: string) => date.format(new Date(iso))
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso))
 
-/** Máscara de CPF (11) ou CNPJ (14) conforme a quantidade de dígitos. */
+/**
+ * Documento como o back guarda: letras maiúsculas e números, sem máscara.
+ * O CNPJ pode ter letras desde jul/2026 (IN RFB 2.229/2024); o CPF não.
+ */
+export const normalizeDocument = (value: string) =>
+  value.toUpperCase().replace(/[^0-9A-Z]/g, '')
+
+/** CPF: até 11 caracteres, todos números. O resto é tratado como CNPJ. */
+export const isCpfShaped = (documento: string) => /^\d{0,11}$/.test(documento)
+
+const applyMask = (value: string, cuts: number[], separators: string[]) =>
+  cuts
+    .map((start, i) => value.slice(start, cuts[i + 1]))
+    .filter(Boolean)
+    .reduce((masked, part, i) =>
+      i === 0 ? part : masked + separators[i - 1] + part
+    )
+
+/** Máscara de CPF (000.000.000-00) ou CNPJ, numérico ou alfanumérico (12.ABC.345/01DE-35). */
 export function formatDocument(value: string) {
-  const d = onlyDigits(value).slice(0, 14)
-  if (d.length <= 11)
-    return d
-      .replace(/(\d{3})(\d)/, '$1.$2')
-      .replace(/(\d{3})(\d)/, '$1.$2')
-      .replace(/(\d{3})(\d{1,2})$/, '$1-$2')
-  return d
-    .replace(/(\d{2})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d)/, '$1/$2')
-    .replace(/(\d{4})(\d{1,2})$/, '$1-$2')
+  const d = normalizeDocument(value).slice(0, 14)
+  if (!d) return ''
+  return isCpfShaped(d) ?
+      applyMask(d, [0, 3, 6, 9], ['.', '.', '-'])
+    : applyMask(d, [0, 2, 5, 8, 12], ['.', '.', '/', '-'])
 }
 
 /** (11) 99999-9999 ou (11) 3333-4444. */
@@ -80,10 +92,13 @@ export function formatTaxCode(value: string) {
 }
 
 /**
- * Busca digitada com máscara de CPF/CNPJ ("529.982") vira só dígitos, como o
- * back guarda o documento. Texto com letras fica como está.
+ * Busca que parece documento ("529.982", "12.ABC.345") vira o formato do back
+ * (maiúsculas, sem máscara). Nome ("Padaria", "Studio 2") fica como está.
+ * Parece documento: tem número e não tem espaço entre as palavras.
  */
 export function normalizeSearch(value: string) {
   const trimmed = value.trim()
-  return /^[\d.\-/\s]+$/.test(trimmed) ? onlyDigits(trimmed) : trimmed
+  const looksLikeDocument =
+    /\d/.test(trimmed) && /^[0-9A-Za-z][0-9A-Za-z.\-/]*$/.test(trimmed)
+  return looksLikeDocument ? normalizeDocument(trimmed) : trimmed
 }

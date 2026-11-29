@@ -19,7 +19,15 @@ const NewInvoicePage = lazy(
 const InvoiceDetailPage = lazy(
   () => import('@/features/invoices/pages/invoice-detail-page')
 )
+const CustomersPage = lazy(
+  () => import('@/features/customers/pages/customers-page')
+)
 const CompanyPage = lazy(() => import('@/features/company/pages/company-page'))
+// Vitrine da identidade: só em desenvolvimento (fica fora do build).
+const StyleGuidePage =
+  import.meta.env.DEV ?
+    lazy(() => import('@/features/style-guide/pages/style-guide-page'))
+  : null
 const NotFoundPage = lazy(() => import('@/pages/not-found-page'))
 
 export function AppRoutes() {
@@ -58,9 +66,19 @@ export function AppRoutes() {
                 element={<InvoiceDetailPage />}
               />
               <Route
+                path="/clientes"
+                element={<CustomersPage />}
+              />
+              <Route
                 path="/empresa"
                 element={<CompanyPage />}
               />
+              {StyleGuidePage && (
+                <Route
+                  path="/identidade"
+                  element={<StyleGuidePage />}
+                />
+              )}
               <Route
                 path="*"
                 element={<NotFoundPage />}

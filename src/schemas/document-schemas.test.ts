@@ -23,6 +23,23 @@ describe('CPF e CNPJ', () => {
     expect(isValidCnpj('00000000000000')).toBe(false)
   })
 
+  it('valida CNPJ alfanumérico (IN RFB 2.229/2024)', () => {
+    expect(isValidCnpj('12.ABC.345/01DE-35')).toBe(true)
+    expect(isValidCnpj('12abc34501de35')).toBe(true)
+    expect(isValidCnpj('7K3MP9Q2000A09')).toBe(true)
+    expect(isValidCnpj('12ABC34501DE36')).toBe(false)
+    // Dígito verificador é sempre número.
+    expect(isValidCnpj('12ABC34501DE3A')).toBe(false)
+    expect(isValidCnpj('AAAAAAAAAAAAAA')).toBe(false)
+  })
+
+  it('CNPJ alfanumérico sai em maiúsculas e sem máscara', () => {
+    expect(cnpjField.parse('12.abc.345/01de-35')).toBe('12ABC34501DE35')
+    expect(documentField.parse('7k.3mp.9q2/000a-09')).toBe('7K3MP9Q2000A09')
+    // CPF continua só números.
+    expect(documentField.safeParse('5299822472A').success).toBe(false)
+  })
+
   it('campos devolvem só os dígitos', () => {
     expect(cnpjField.parse('11.444.777/0001-61')).toBe('11444777000161')
     expect(documentField.parse('529.982.247-25')).toBe('52998224725')

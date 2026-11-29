@@ -17,7 +17,7 @@ const companyFields = {
   codigoMunicipio: z
     .string()
     .trim()
-    .regex(/^\d{7}$/, 'O código do município tem 7 números.'),
+    .regex(/^\d{7}$/, 'Escolha o estado e a cidade.'),
   email: optionalEmail,
   telefone: optionalPhone,
 }
@@ -42,6 +42,15 @@ export const updateCompanySchema = z
   })
 
 export type CreateCompanyForm = z.input<typeof createCompanySchema>
+
+export const EMPTY_COMPANY_FORM: CreateCompanyForm = {
+  cnpj: '',
+  razaoSocial: '',
+  inscricaoMunicipal: '',
+  codigoMunicipio: '',
+  email: '',
+  telefone: '',
+}
 
 export const MAX_CERTIFICATE_BYTES = 10 * 1024
 

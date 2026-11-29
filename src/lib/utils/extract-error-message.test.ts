@@ -23,17 +23,35 @@ const body = (statusCode: number, message: string, details?: unknown) => ({
 })
 
 describe('extractErrorMessage', () => {
-  it('mostra a primeira mensagem de validação do back', () => {
+  it('traduz a validação do back pelo nome do campo, nunca em inglês', () => {
     const error = httpError(
       400,
       body(400, 'Validation failed', ['cnpj must be a valid CNPJ'])
     )
-    expect(extractErrorMessage(error)).toBe('cnpj must be a valid CNPJ')
+    expect(extractErrorMessage(error)).toBe(
+      'CNPJ inválido. Confira o que foi digitado.'
+    )
+    const phone = httpError(
+      400,
+      body(400, 'Validation failed', ['telefone must be 10 or 11 digits'])
+    )
+    expect(extractErrorMessage(phone)).toBe('Telefone com DDD, 10 ou 11 números.')
   })
 
-  it('mostra a mensagem de negócio quando o status não tem frase própria', () => {
+  it('campo desconhecido ou 400 sem detalhes viram frase genérica', () => {
+    const unknown = httpError(
+      400,
+      body(400, 'Validation failed', ['foo must be a string'])
+    )
+    expect(extractErrorMessage(unknown)).toMatch(/Algum dado está inválido/)
+    expect(extractErrorMessage(httpError(400, body(400, 'Bad Request')))).toMatch(
+      /Algum dado está inválido/
+    )
+  })
+
+  it('mensagem de negócio do back não aparece; usa a frase do status', () => {
     const error = httpError(409, body(409, 'Company already exists'))
-    expect(extractErrorMessage(error)).toBe('Company already exists')
+    expect(extractErrorMessage(error)).toMatch(/conflita com o que já está salvo/)
   })
 
   it('traduz o trial vencido (402)', () => {
@@ -41,9 +59,18 @@ describe('extractErrorMessage', () => {
     expect(extractErrorMessage(error)).toMatch(/período de teste acabou/)
   })
 
-  it('mantém a mensagem do back no 403', () => {
-    const error = httpError(403, body(403, 'Sem acesso a esta empresa'))
-    expect(extractErrorMessage(error)).toBe('Sem acesso a esta empresa')
+  it('403 tem frase própria, sem o texto do back', () => {
+    const error = httpError(403, body(403, 'Forbidden resource'))
+    expect(extractErrorMessage(error)).toBe(
+      'Você não tem permissão para esta ação.'
+    )
+  })
+
+  it('422 sem tratamento da tela usa o fallback da tela', () => {
+    const error = httpError(422, body(422, 'Invalid certificate password'))
+    expect(extractErrorMessage(error, 'Não foi possível enviar.')).toBe(
+      'Não foi possível enviar.'
+    )
   })
 
   it('usa a frase do status quando o corpo não é do back', () => {

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { seed } from '@/mocks/mock-db'
@@ -88,7 +88,7 @@ describe('Emitir nota', () => {
       screen.getByText('Informe um valor maior que zero.')
     ).toBeInTheDocument()
     expect(
-      screen.getByText('CPF ou CNPJ inválido. Confira os números.')
+      screen.getByText('CPF ou CNPJ inválido. Confira o que foi digitado.')
     ).toBeInTheDocument()
   })
 
@@ -114,7 +114,7 @@ describe('Emitir nota', () => {
     await fillService()
     await emit()
     expect(
-      await screen.findByText('Falta um certificado digital válido')
+      await screen.findByText('Falta enviar o certificado digital')
     ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Enviar certificado' })
@@ -134,5 +134,77 @@ describe('Emitir nota', () => {
     )
     expect(screen.getByLabelText('Descrição')).toHaveValue(rejected.descricao)
     expect(screen.getByLabelText(/Salvar este cliente/)).not.toBeChecked()
+  })
+
+  it('cliente novo com CNPJ vem preenchido pelo cadastro público', async () => {
+    renderApp('/notas/nova')
+    await userEvent.type(
+      await screen.findByLabelText('CPF ou CNPJ'),
+      '48291037000142'
+    )
+    await waitFor(() =>
+      expect(screen.getByLabelText('Nome ou razão social')).toHaveValue(
+        'MARINA COSTA FOTOGRAFIA 32145698700'
+      )
+    )
+    expect(screen.getByLabelText(/E-mail/)).toHaveValue(
+      'contato@marinacosta.com.br'
+    )
+  })
+
+  it('tomador com CNPJ alfanumérico: aviso informativo e emissão normal', async () => {
+    const { db } = renderApp('/notas/nova')
+    await userEvent.type(
+      await screen.findByLabelText('CPF ou CNPJ'),
+      '12abc34501de35'
+    )
+    expect(
+      await screen.findByText(/segue o novo leiaute nacional da NFS-e/)
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByLabelText('Nome ou razão social')).not.toHaveValue('')
+    )
+    await fillService()
+    await emit()
+    expect(
+      await screen.findByRole('heading', { name: 'Nota emitida' })
+    ).toBeInTheDocument()
+    expect(db.invoices[0]?.tomadorDocumento).toBe('12ABC34501DE35')
+  })
+
+  it('CNPJ só com números não mostra o aviso do leiaute novo', async () => {
+    renderApp('/notas/nova')
+    await userEvent.type(
+      await screen.findByLabelText('CPF ou CNPJ'),
+      '11444777000161'
+    )
+    await screen.findByText(/Preenchemos com o cadastro público/)
+    expect(screen.queryByText(/novo leiaute nacional/)).not.toBeInTheDocument()
+  })
+
+  it('certificado vencido explica que precisa enviar um novo', async () => {
+    const db = seed('completo')
+    db.company!.certificateExpiry = '2020-01-01T00:00:00Z'
+    renderApp('/notas/nova', undefined, db)
+    await fillNewCustomer()
+    await fillService()
+    await emit()
+    expect(
+      await screen.findByText('O certificado digital venceu')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Enviar certificado novo' })
+    ).toHaveAttribute('href', '/empresa')
+  })
+
+  it('state do histórico com formato estranho é ignorado', async () => {
+    renderApp({
+      pathname: '/notas/nova',
+      state: { customer: { foo: 1 }, prefill: 'x' },
+    })
+    expect(
+      await screen.findByRole('radio', { name: 'Novo cliente' })
+    ).toBeChecked()
+    expect(screen.getByLabelText('Descrição')).toHaveValue('')
   })
 })

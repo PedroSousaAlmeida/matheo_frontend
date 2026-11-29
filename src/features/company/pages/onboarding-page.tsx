@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AxiosError } from 'axios'
 import { Check } from 'lucide-react'
-import { useForm } from 'react-hook-form'
+import { useRef } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { Navigate, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { BrandMark } from '@/components/_shared/brand-mark'
@@ -12,12 +13,20 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils/cn'
 import { extractErrorMessage } from '@/lib/utils/extract-error-message'
-import { formatDocument } from '@/lib/utils/format'
+import {
+  CnpjLookupStatus,
+  fillUntouched,
+  useCnpjAutofill,
+} from '@/features/lookup'
+import { formatDocument, formatPhone } from '@/lib/utils/format'
 import { CertificateForm } from '../components/certificate-form'
 import { CompanyFields } from '../components/company-fields'
 import { isNotFound, isUnauthorized } from '@/lib/utils/http-status'
 import { useCreateCompany, useMyCompany } from '../hooks/company-hooks'
-import { createCompanySchema } from '../schemas/company-schemas'
+import {
+  createCompanySchema,
+  EMPTY_COMPANY_FORM,
+} from '../schemas/company-schemas'
 
 const STEPS = [
   { title: 'Dados da empresa', detail: 'Do cartão CNPJ' },
@@ -30,14 +39,43 @@ function createErrorMessage(error: unknown) {
   return extractErrorMessage(error, 'Não foi possível salvar a empresa.')
 }
 
+type AutofillField = 'razaoSocial' | 'codigoMunicipio' | 'email' | 'telefone'
+
 function CompanyStep() {
   const create = useCreateCompany()
   const {
     register,
+    control,
     handleSubmit,
+    setValue,
+    getValues,
     formState: { errors },
-  } = useForm({ resolver: zodResolver(createCompanySchema) })
+  } = useForm({
+    resolver: zodResolver(createCompanySchema),
+    defaultValues: EMPTY_COMPANY_FORM,
+  })
   const cnpj = register('cnpj')
+  const typedCnpj = useWatch({ control, name: 'cnpj' })
+
+  // O que veio da última consulta, para saber o que a pessoa não mexeu.
+  const autofilled = useRef<Partial<Record<AutofillField, string>>>({})
+
+  // CNPJ completo: preenche com o cadastro público o que está vazio ou
+  // ainda igual à consulta anterior (trocar de CNPJ troca esses campos).
+  // Tudo continua editável: o dado público pode estar desatualizado.
+  const { lookup, filled } = useCnpjAutofill(typedCnpj, (data) =>
+    fillUntouched<AutofillField>(
+      {
+        razaoSocial: data.razaoSocial,
+        codigoMunicipio: data.codigoMunicipio ?? '',
+        email: data.email ?? '',
+        telefone: data.telefone ? formatPhone(data.telefone) : '',
+      },
+      (field) => getValues(field) ?? '',
+      (field, value) => setValue(field, value, { shouldValidate: value !== '' }),
+      autofilled
+    )
+  )
 
   return (
     <form
@@ -46,24 +84,33 @@ function CompanyStep() {
       className="space-y-6"
     >
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormField
-          id="cnpj"
-          label="CNPJ"
-          error={errors.cnpj?.message}
-          className="sm:col-span-2"
-        >
-          <Input
-            inputMode="numeric"
-            placeholder="00.000.000/0000-00"
-            {...cnpj}
-            onChange={(event) => {
-              event.target.value = formatDocument(event.target.value)
-              void cnpj.onChange(event)
-            }}
+        <div className="sm:col-span-2">
+          <FormField
+            id="cnpj"
+            label="CNPJ"
+            error={errors.cnpj?.message}
+          >
+            <Input
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={18}
+              placeholder="00.000.000/0000-00"
+              {...cnpj}
+              onChange={(event) => {
+                event.target.value = formatDocument(event.target.value)
+                void cnpj.onChange(event)
+              }}
+            />
+          </FormField>
+          <CnpjLookupStatus
+            lookup={lookup}
+            filled={filled}
           />
-        </FormField>
+        </div>
         <CompanyFields
           register={register}
+          control={control}
           errors={errors}
         />
       </div>

@@ -1,6 +1,10 @@
 import { AxiosError } from 'axios'
 import { ZodError } from 'zod'
 import type { ApiErrorResponse } from '@/types/api-response-types'
+import {
+  GENERIC_VALIDATION_MESSAGE,
+  translateValidationDetail,
+} from './validation-messages'
 
 const DEFAULT_MESSAGE = 'Não foi possível concluir a ação'
 
@@ -19,6 +23,8 @@ const STATUS_MESSAGES: Record<number, string> = {
   401: 'Sua sessão terminou. Entre de novo para continuar.',
   402: 'Seu período de teste acabou. Escolha um plano para continuar emitindo.',
   403: 'Você não tem permissão para esta ação.',
+  404: 'Não encontramos o que você procurou. Atualize a página e tente de novo.',
+  409: 'Isso conflita com o que já está salvo. Atualize a página e tente de novo.',
   429: 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.',
   502: 'O sistema da Receita não respondeu. Tente de novo em instantes.',
   503: 'O serviço está indisponível agora. Tente de novo em instantes.',
@@ -26,8 +32,10 @@ const STATUS_MESSAGES: Record<number, string> = {
 
 /**
  * Traduz qualquer erro (axios, zod, Error) em uma frase para a tela.
- * Mensagens do back de validação (400) e de negócio (409/422) são mostradas
- * como vieram; status conhecidos ganham uma frase própria em português.
+ * O texto do back vem em inglês e nunca é mostrado: validação (400) é
+ * traduzida pelo nome do campo; os demais status têm frase própria, ou caem
+ * no `fallback` que cada tela passa. Telas com regra específica (409 de
+ * documento repetido, 422 da emissão) tratam o erro antes de chamar aqui.
  */
 export function extractErrorMessage(
   error: unknown,
@@ -35,14 +43,13 @@ export function extractErrorMessage(
 ): string {
   if (error instanceof AxiosError) {
     const body: unknown = error.response?.data
-    if (isApiErrorResponse(body)) {
-      if (Array.isArray(body.details) && body.details.length > 0)
-        return body.details[0] ?? fallback
-      const known = STATUS_MESSAGES[body.statusCode]
-      if (known && body.statusCode !== 403) return known
-      return body.message || fallback
+    const status =
+      isApiErrorResponse(body) ? body.statusCode : error.response?.status
+    if (isApiErrorResponse(body) && Array.isArray(body.details)) {
+      const first = body.details.find((d): d is string => typeof d === 'string')
+      if (first) return translateValidationDetail(first)
     }
-    const status = error.response?.status
+    if (status === 400) return GENERIC_VALIDATION_MESSAGE
     if (status && STATUS_MESSAGES[status]) return STATUS_MESSAGES[status]
     if (!error.response)
       return 'Sem conexão com o servidor. Verifique a internet e tente de novo.'

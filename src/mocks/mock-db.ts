@@ -30,6 +30,7 @@ const CUSTOMERS: [string, string, string | null][] = [
   ['39053344705', 'Marcos Vinícius Souza', null],
   ['04252011000110', 'Clínica Bem Viver', 'adm@bemviver.med.br'],
   ['11222333000181', 'Oficina do Zé Ltda', null],
+  ['7K3MP9Q2000A09', 'Agência Kappa Digital', 'contato@kappa.digital'],
 ]
 
 const SERVICES: [string, string, number][] = [

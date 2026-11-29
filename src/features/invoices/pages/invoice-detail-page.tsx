@@ -81,7 +81,7 @@ export default function InvoiceDetailPage() {
     if (isUnauthorized(invoice.error)) return null
     if (!isNotFound(invoice.error)) throw invoice.error
     return (
-      <div className="rounded-xl border border-dashed bg-card px-6 py-14 text-center">
+      <div className="paper border-dashed px-6 py-14 text-center shadow-none">
         <h1 className="text-2xl font-semibold">Nota não encontrada</h1>
         <p className="mt-2 text-muted-foreground">
           Ela pode ter sido digitada errado no endereço.
@@ -157,7 +157,7 @@ export default function InvoiceDetailPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section
           aria-labelledby="tomador-title"
-          className="rounded-xl border bg-card p-6"
+          className="paper p-6"
         >
           <h2
             id="tomador-title"
@@ -182,7 +182,7 @@ export default function InvoiceDetailPage() {
         </section>
         <section
           aria-labelledby="servico-title"
-          className="rounded-xl border bg-card p-6"
+          className="paper p-6"
         >
           <h2
             id="servico-title"

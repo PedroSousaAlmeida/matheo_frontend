@@ -221,6 +221,108 @@ describe('API falsa: clientes, avisos e rotas desconhecidas', () => {
     expect(byDoc.data.data[0].nome).toBe('Padaria Pão Dourado')
   })
 
+  it('cadastra, edita (null limpa) e exclui clientes', async () => {
+    const db = seed('completo', NOW)
+    const { http } = client(db)
+    const created = await http.post('/customers', {
+      documento: '15350946056',
+      nome: 'Bia',
+      email: 'bia@x.com',
+      telefone: '11987654321',
+    })
+    expect(created.status).toBe(201)
+    const id = created.data.id
+    expect(
+      (await failure(http.post('/customers', { documento: '15350946056' })))
+        .status
+    ).toBe(409)
+    expect(
+      (await failure(http.post('/customers', { documento: '123' }))).status
+    ).toBe(400)
+    const edited = await http.patch(`/customers/${id}`, {
+      email: null,
+      nome: 'Bia Costa',
+    })
+    expect(edited.data).toMatchObject({
+      email: null,
+      telefone: '11987654321',
+      nome: 'Bia Costa',
+    })
+    expect(
+      (await failure(http.patch(`/customers/${id}`, { nome: null }))).status
+    ).toBe(400)
+    const other = db.customers[0]!.documento
+    expect(
+      (await failure(http.patch(`/customers/${id}`, { documento: other }))).status
+    ).toBe(409)
+    // O próprio documento não conta como repetido.
+    const moved = await http.patch(`/customers/${id}`, {
+      documento: '15350946056',
+      telefone: null,
+    })
+    expect(moved.data.telefone).toBeNull()
+    expect((await http.delete(`/customers/${id}`)).status).toBe(204)
+    expect((await failure(http.delete(`/customers/${id}`))).status).toBe(404)
+  })
+
+  it('cliente excluído deixa as notas sem vínculo', async () => {
+    const db = seed('completo', NOW)
+    const { http } = client(db)
+    const customer = db.customers[0]!
+    await http.delete(`/customers/${customer.id}`)
+    expect(db.invoices.some((i) => i.customerId === customer.id)).toBe(false)
+  })
+
+  it('teste vencido bloqueia criar, editar e excluir cliente', async () => {
+    const db = seed('completo', NOW)
+    db.company!.trialEndsAt = new Date(NOW - 1000).toISOString()
+    const { http } = client(db)
+    const id = db.customers[0]!.id
+    expect((await failure(http.post('/customers', {}))).status).toBe(402)
+    expect((await failure(http.patch(`/customers/${id}`, {}))).status).toBe(402)
+    expect((await failure(http.delete(`/customers/${id}`))).status).toBe(402)
+  })
+
+  it('consulta de CNPJ: encontrado, inválido, desconhecido e fora do ar', async () => {
+    const { http } = client(seed('novo'))
+    const found = await http.get('/lookup/cnpj', {
+      params: { cnpj: '48.291.037/0001-42' },
+    })
+    expect(found.data).toMatchObject({ codigoMunicipio: '3509502', alertas: [] })
+    expect(
+      (await failure(http.get('/lookup/cnpj', { params: { cnpj: 'abc' } })))
+        .status
+    ).toBe(400)
+    expect(
+      (
+        await failure(
+          http.get('/lookup/cnpj', { params: { cnpj: '52337715000138' } })
+        )
+      ).status
+    ).toBe(404)
+    expect(
+      (
+        await failure(
+          http.get('/lookup/cnpj', { params: { cnpj: '99999999000191' } })
+        )
+      ).status
+    ).toBe(503)
+  })
+
+  it('municípios por UF', async () => {
+    const { http } = client(seed('novo'))
+    const sp = await http.get('/lookup/municipios', { params: { uf: 'sp' } })
+    expect(sp.data.uf).toBe('SP')
+    expect(sp.data.municipios).toContainEqual({
+      codigo: '3550308',
+      nome: 'SÃO PAULO',
+    })
+    expect(
+      (await failure(http.get('/lookup/municipios', { params: { uf: 'XX' } })))
+        .status
+    ).toBe(400)
+  })
+
   it('devolve os avisos calculados', async () => {
     const { http } = client(seed('completo', NOW))
     const { data } = await http.get('/alerts')

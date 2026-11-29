@@ -13,12 +13,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useMyCompany } from '@/features/company'
+import { CnpjLookupStatus, useCustomerAutofill } from '@/features/lookup'
 import type { Customer } from '@/features/customers'
 import { cn } from '@/lib/utils/cn'
 import {
   formatDocument,
   formatMoneyInput,
   formatTaxCode,
+  normalizeDocument,
   parseMoney,
 } from '@/lib/utils/format'
 import { CustomerPicker } from '../components/customer-picker'
@@ -32,13 +34,41 @@ import {
 } from '../schemas/invoice-schemas'
 import type { Invoice } from '../types/invoices-types'
 
-/** "Emitir novamente" de uma nota rejeitada chega com a nota no state. */
-function prefillFrom(state: unknown): InvoiceFormValues {
-  const invoice =
-    typeof state === 'object' && state !== null && 'prefill' in state ?
-      (state.prefill as Invoice)
-    : null
-  if (!invoice) return EMPTY_INVOICE_FORM
+const fromState = (state: unknown, key: string): unknown =>
+  typeof state === 'object' && state !== null && key in state ?
+    (state as Record<string, unknown>)[key]
+  : undefined
+
+/** O state do histórico sobrevive a recarregar: confere a forma antes de usar. */
+const isCustomer = (value: unknown): value is Customer =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Customer).id === 'string' &&
+  typeof (value as Customer).nome === 'string' &&
+  typeof (value as Customer).documento === 'string'
+
+const isInvoice = (value: unknown): value is Invoice =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Invoice).tomadorDocumento === 'string' &&
+  typeof (value as Invoice).descricao === 'string' &&
+  typeof (value as Invoice).valor === 'string'
+
+const customerFromState = (state: unknown): Customer | null => {
+  const value = fromState(state, 'customer')
+  return isCustomer(value) ? value : null
+}
+
+/**
+ * Valores iniciais. "Emitir novamente" de uma nota rejeitada chega com a nota
+ * (`prefill`); "Emitir nota" na tela de clientes chega com o cliente.
+ */
+function initialValues(state: unknown): InvoiceFormValues {
+  const customer = customerFromState(state)
+  if (customer)
+    return { ...EMPTY_INVOICE_FORM, mode: 'saved', customerId: customer.id }
+  const invoice = fromState(state, 'prefill')
+  if (!isInvoice(invoice)) return EMPTY_INVOICE_FORM
   return {
     ...EMPTY_INVOICE_FORM,
     tomadorDocumento: formatDocument(invoice.tomadorDocumento),
@@ -60,7 +90,7 @@ function IssuedView({ invoice, onNew }: { invoice: Invoice; onNew: () => void })
           title="Nota emitida"
           description={`A NFS-e nº ${invoice.numeroNfse} foi aceita pela Receita. Baixe o PDF para mandar ao cliente.`}
         />
-        <dl className="space-y-1 rounded-xl border bg-card p-5">
+        <dl className="space-y-1 paper p-5">
           <dt className="text-sm text-muted-foreground">Chave de acesso</dt>
           <dd className="font-mono text-sm break-all">{invoice.chaveAcesso}</dd>
         </dl>
@@ -108,7 +138,9 @@ export default function NewInvoicePage() {
   const location = useLocation()
   const company = useMyCompany()
   const create = useCreateInvoice()
-  const [customer, setCustomer] = useState<Customer | null>(null)
+  const [customer, setCustomer] = useState<Customer | null>(() =>
+    customerFromState(location.state)
+  )
   const [today] = useState(() => new Date().toISOString())
   const {
     register,
@@ -119,10 +151,18 @@ export default function NewInvoicePage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(invoiceFormSchema),
-    defaultValues: prefillFrom(location.state),
+    defaultValues: initialValues(location.state),
   })
   const watched = useWatch({ control })
   const form: InvoiceFormValues = { ...EMPTY_INVOICE_FORM, ...watched }
+  const autofill = useCustomerAutofill(
+    form.mode === 'new' ? form.tomadorDocumento : '',
+    { nome: form.tomadorNome, email: form.tomadorEmail },
+    (field, value) =>
+      setValue(field === 'nome' ? 'tomadorNome' : 'tomadorEmail', value, {
+        shouldValidate: true,
+      })
+  )
 
   if (create.data)
     return (
@@ -137,6 +177,12 @@ export default function NewInvoicePage() {
     )
 
   const error = create.isError ? emissionErrorView(create.error) : null
+  const tomadorDoc =
+    form.mode === 'saved' ? (customer?.documento ?? '') : form.tomadorDocumento
+  // CNPJ com letras segue o leiaute novo (NT 009/2026): só informa.
+  const alphanumericCnpj = [company.data?.cnpj ?? '', tomadorDoc].some((doc) =>
+    /[A-Z]/.test(normalizeDocument(doc))
+  )
   const document = register('tomadorDocumento')
   const money = register('valor')
   const taxCode = register('codigoTributacao')
@@ -179,7 +225,7 @@ export default function NewInvoicePage() {
             <div
               role="radiogroup"
               aria-label="Cliente"
-              className="inline-flex rounded-lg bg-muted p-1"
+              className="inline-flex rounded-[9px] border bg-muted/70 p-1"
             >
               {(
                 [
@@ -194,8 +240,9 @@ export default function NewInvoicePage() {
                   aria-checked={form.mode === mode}
                   onClick={() => setMode(mode)}
                   className={cn(
-                    'rounded-md px-4 py-1.5 text-sm font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                    form.mode === mode && 'bg-card text-foreground shadow-sm'
+                    'rounded-[6px] px-4 py-1.5 text-sm font-medium text-muted-foreground focus-ink transition-colors hover:text-foreground',
+                    form.mode === mode &&
+                      'bg-card text-foreground shadow-paper ring-1 ring-border'
                   )}
                 >
                   {label}
@@ -226,20 +273,29 @@ export default function NewInvoicePage() {
                 )}
               </div>
             : <div className="grid gap-5 sm:grid-cols-2">
-                <FormField
-                  id="tomadorDocumento"
-                  label="CPF ou CNPJ"
-                  error={errors.tomadorDocumento?.message}
-                >
-                  <Input
-                    inputMode="numeric"
-                    {...document}
-                    onChange={(event) => {
-                      event.target.value = formatDocument(event.target.value)
-                      void document.onChange(event)
-                    }}
+                <div>
+                  <FormField
+                    id="tomadorDocumento"
+                    label="CPF ou CNPJ"
+                    error={errors.tomadorDocumento?.message}
+                  >
+                    <Input
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={18}
+                      {...document}
+                      onChange={(event) => {
+                        event.target.value = formatDocument(event.target.value)
+                        void document.onChange(event)
+                      }}
+                    />
+                  </FormField>
+                  <CnpjLookupStatus
+                    {...autofill}
+                    alerts="critical"
                   />
-                </FormField>
+                </div>
                 <FormField
                   id="tomadorNome"
                   label="Nome ou razão social"
@@ -336,6 +392,13 @@ export default function NewInvoicePage() {
               </FormField>
             </div>
           </fieldset>
+
+          {alphanumericCnpj && (
+            <Notice tone="info">
+              CNPJ com letras: a emissão segue o novo leiaute nacional da NFS-e
+              (NT 009/2026). Se a Receita recusar, o motivo aparece aqui.
+            </Notice>
+          )}
 
           {error && (
             <Notice

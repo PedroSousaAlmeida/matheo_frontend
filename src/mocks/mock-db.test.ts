@@ -19,7 +19,7 @@ describe('seed', () => {
   it('cenário completo tem empresa, clientes e notas de todos os status', () => {
     const db = seed('completo', NOW)
     expect(db.company?.hasCertificate).toBe(true)
-    expect(db.customers).toHaveLength(6)
+    expect(db.customers).toHaveLength(7)
     const statuses = new Set(db.invoices.map((i) => i.status))
     expect([...statuses].sort()).toEqual([
       'CANCELLED',

@@ -1,6 +1,13 @@
-import type { FieldErrors, UseFormRegister } from 'react-hook-form'
+import {
+  Controller,
+  type Control,
+  type FieldErrors,
+  type FieldValues,
+  type UseFormRegister,
+} from 'react-hook-form'
 import { FormField } from '@/components/_shared/form-field'
 import { Input } from '@/components/ui/input'
+import { MunicipalitySelect } from '@/features/lookup'
 import { formatPhone } from '@/lib/utils/format'
 import type { CreateCompanyForm } from '../schemas/company-schemas'
 
@@ -8,11 +15,14 @@ import type { CreateCompanyForm } from '../schemas/company-schemas'
  * Campos da empresa comuns ao onboarding e à tela Empresa. Os dois formulários
  * usam o mesmo tipo; na tela Empresa o CNPJ só é exibido (não muda).
  */
-export function CompanyFields({
+export function CompanyFields<TOutput extends FieldValues>({
   register,
+  control,
   errors,
 }: {
   register: UseFormRegister<CreateCompanyForm>
+  /** TOutput: o que o schema de cada tela entrega (criar ou editar). */
+  control: Control<CreateCompanyForm, unknown, TOutput>
   errors: FieldErrors<CreateCompanyForm>
 }) {
   const phone = register('telefone')
@@ -29,18 +39,24 @@ export function CompanyFields({
           {...register('razaoSocial')}
         />
       </FormField>
-      <FormField
-        id="codigoMunicipio"
-        label="Código do município (IBGE)"
-        hint="Código IBGE de 7 números. São Paulo, por exemplo, é 3550308."
-        error={errors.codigoMunicipio?.message}
-      >
-        <Input
-          inputMode="numeric"
-          maxLength={7}
-          {...register('codigoMunicipio')}
-        />
-      </FormField>
+      <Controller
+        control={control}
+        name="codigoMunicipio"
+        render={({ field }) => (
+          <FormField
+            id="codigoMunicipio"
+            label="Município"
+            error={errors.codigoMunicipio?.message}
+          >
+            <MunicipalitySelect
+              ref={field.ref}
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+            />
+          </FormField>
+        )}
+      />
       <FormField
         id="inscricaoMunicipal"
         label="Inscrição municipal"
